@@ -1,5 +1,5 @@
 // Berserk is a UCI compliant chess engine written in C
-// Copyright (C) 2024 Jay Honnold
+// Copyright (C) 2026 Jay Honnold
 
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -35,27 +35,22 @@
 #include "types.h"
 #include "util.h"
 
-#ifdef TUNE
-#define T 1
-#else
-#define T 0
-#endif
-
 // a utility for texel tuning
 // berserk uses a coeff based tuner, ethereal's design
 EvalCoeffs C;
 const int cs[2] = {1, -1};
 
-const int PHASE_VALUES[6]      = {0, 3, 3, 5, 10, 0};
-const int MAX_PHASE            = 24;
-const int PHASE_MULTIPLIERS[5] = {0, 1, 1, 2, 4};
-const int MAX_SCALE            = 128;
+// board->phase (PHASE_VALUES) only scales contempt; the taper uses GetPhase
+const int PHASE_VALUES[6]             = {0, 3, 3, 5, 10, 0};
+static const int MAX_PHASE            = 24;
+static const int PHASE_MULTIPLIERS[5] = {0, 1, 1, 2, 4};
+const int MAX_SCALE                   = 128;
 
 const int STATIC_MATERIAL_VALUE[7]         = {100, 565, 565, 705, 1000, 30000, 0};
 static const int SHELTER_STORM_FILES[8][2] = {{0, 2}, {0, 2}, {1, 3}, {2, 4}, {3, 5}, {4, 6}, {5, 7}, {5, 7}};
 
 // Get the phase of the game
-inline int GetPhase(Board* board) {
+int GetPhase(Board* board) {
   int phase = 0;
   for (int i = WHITE_KNIGHT; i <= BLACK_QUEEN; i++)
     phase += PHASE_MULTIPLIERS[TypeOf(i)] * BitCount(board->pieces[i]);
@@ -64,7 +59,7 @@ inline int GetPhase(Board* board) {
   return (phase * 128 + MAX_PHASE / 2) / MAX_PHASE;
 }
 
-inline int IsOCB(Board* board) {
+static int IsOCB(Board* board) {
   BitBoard nonBishopMaterial = board->pieces[WHITE_QUEEN] | board->pieces[BLACK_QUEEN] | board->pieces[WHITE_ROOK] |
                                board->pieces[BLACK_ROOK] | board->pieces[WHITE_KNIGHT] | board->pieces[BLACK_KNIGHT];
 
@@ -74,7 +69,7 @@ inline int IsOCB(Board* board) {
 }
 
 // Get a scalar for the given board for the stronger side (out of 100)
-inline int Scale(Board* board, int ss) {
+int Scale(Board* board, Color ss) {
   if (BitCount(OccBB(board, ss)) == 2 && (PieceBB(board, KNIGHT, ss) | PieceBB(board, BISHOP, ss)))
     return 0;
 
@@ -132,7 +127,7 @@ static void InitEvalData(EvalData* data, Board* board) {
 }
 
 // Material + PSQT value
-inline TaperedScore MaterialValue(Board* board, const int side) {
+TaperedScore MaterialValue(Board* board, Color side) {
   TaperedScore s = S(0, 0);
 
   const int xside = side ^ 1;
@@ -142,7 +137,7 @@ inline TaperedScore MaterialValue(Board* board, const int side) {
   for (int pc = MakePiece(PAWN, side); pc <= MakePiece(KING, side); pc += 2) {
     BitBoard pieces = board->pieces[pc];
 
-    if (T)
+    if (TUNING)
       C.pieces[TypeOf(pc)] += cs[side] * BitCount(pieces);
 
     while (pieces) {
@@ -150,7 +145,7 @@ inline TaperedScore MaterialValue(Board* board, const int side) {
 
       s += PSQT[pc][eks == (File(sq) > 3)][sq];
 
-      if (T)
+      if (TUNING)
         C.psqt[TypeOf(pc)][eks == (File(sq) > 3)][PsqtIdx(side == WHITE ? sq : MIRROR[sq])] += cs[side];
 
       pieces &= pieces - 1;
@@ -160,7 +155,7 @@ inline TaperedScore MaterialValue(Board* board, const int side) {
   return s;
 }
 
-INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
+INLINE TaperedScore PieceEval(Board* board, EvalData* data, Piece piece) {
   TaperedScore s = S(0, 0);
 
   const int side               = piece & 1;
@@ -178,7 +173,7 @@ INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
     if (BitCount(PieceBB(board, BISHOP, side)) > 1) {
       s += BISHOP_PAIR;
 
-      if (T)
+      if (TUNING)
         C.bishopPair += cs[side];
     }
 
@@ -186,7 +181,7 @@ INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
                                  (side == WHITE ? ShiftS(allPawns) : ShiftN(allPawns));
     s += BitCount(minorsBehindPawns) * MINOR_BEHIND_PAWN;
 
-    if (T)
+    if (TUNING)
       C.minorBehindPawn += BitCount(minorsBehindPawns) * cs[side];
   }
 
@@ -200,13 +195,13 @@ INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
       movement = GetKnightAttacks(sq);
       s += KNIGHT_MOBILITIES[BitCount(movement & mob)];
 
-      if (T)
+      if (TUNING)
         C.knightMobilities[BitCount(movement & mob)] += cs[side];
     } else if (pieceType == BISHOP) {
       movement = GetBishopAttacks(sq, OccBB(board, BOTH) ^ PieceBB(board, QUEEN, side) ^ PieceBB(board, QUEEN, xside));
       s += BISHOP_MOBILITIES[BitCount(movement & mob)];
 
-      if (T)
+      if (TUNING)
         C.bishopMobilities[BitCount(movement & mob)] += cs[side];
     } else if (pieceType == ROOK) {
       movement = GetRookAttacks(
@@ -214,13 +209,13 @@ INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
         OccBB(board, BOTH) ^ PieceBB(board, ROOK, side) ^ PieceBB(board, QUEEN, side) ^ PieceBB(board, QUEEN, xside));
       s += ROOK_MOBILITIES[BitCount(movement & mob)];
 
-      if (T)
+      if (TUNING)
         C.rookMobilities[BitCount(movement & mob)] += cs[side];
     } else if (pieceType == QUEEN) {
       movement = GetQueenAttacks(sq, OccBB(board, BOTH));
       s += QUEEN_MOBILITIES[BitCount(movement & mob)];
 
-      if (T)
+      if (TUNING)
         C.queenMobilities[BitCount(movement & mob)] += cs[side];
     } else if (pieceType == KING) {
       movement     = GetKingAttacks(sq) & ~enemyKingArea;
@@ -228,7 +223,7 @@ INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
 
       s += KING_MOBILITIES[numMoves];
 
-      if (T)
+      if (TUNING)
         C.kingMobilities[numMoves] += cs[side];
     }
 
@@ -241,7 +236,7 @@ INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
       data->ksAttackWeight[side] += KS_ATTACKER_WEIGHTS[pieceType];
       data->ksAttackerCount[side]++;
 
-      if (T) {
+      if (TUNING) {
         C.ksAttackerCount[xside]++;
         C.ksAttackerWeights[xside][pieceType]++;
       }
@@ -252,12 +247,12 @@ INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
       if (outposts & bb) {
         s += KNIGHT_POSTS[side][sq];
 
-        if (T)
+        if (TUNING)
           C.knightPostPsqt[PsqtIdx(side == WHITE ? sq : MIRROR[sq]) - 8] += cs[side];
       } else if (movement & outposts) {
         s += KNIGHT_OUTPOST_REACHABLE;
 
-        if (T)
+        if (TUNING)
           C.knightPostReachable += cs[side];
       }
     } else if (pieceType == BISHOP) {
@@ -269,25 +264,25 @@ INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
       int scalar = BitCount(inTheWayPawns) * BitCount(blockedInTheWayPawns);
       s += BAD_BISHOP_PAWNS * scalar;
 
-      if (T)
+      if (TUNING)
         C.badBishopPawns += cs[side] * scalar;
 
       if (!(CENTER_SQS & bb) && BitCount(CENTER_SQS & GetBishopAttacks(sq, (myPawns | opponentPawns))) > 1) {
         s += DRAGON_BISHOP;
 
-        if (T)
+        if (TUNING)
           C.dragonBishop += cs[side];
       }
 
       if (outposts & bb) {
         s += BISHOP_POSTS[side][sq];
 
-        if (T)
+        if (TUNING)
           C.bishopPostPsqt[PsqtIdx(side == WHITE ? sq : MIRROR[sq]) - 8] += cs[side];
       } else if (movement & outposts) {
         s += BISHOP_OUTPOST_REACHABLE;
 
-        if (T)
+        if (TUNING)
           C.bishopPostReachable += cs[side];
       }
 
@@ -295,24 +290,24 @@ INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
         if ((sq == A7 || sq == B8) && GetBit(opponentPawns, B6) && GetBit(opponentPawns, C7)) {
           s += BISHOP_TRAPPED;
 
-          if (T)
+          if (TUNING)
             C.bishopTrapped += cs[side];
         } else if ((sq == H7 || sq == G8) && GetBit(opponentPawns, F7) && GetBit(opponentPawns, G6)) {
           s += BISHOP_TRAPPED;
 
-          if (T)
+          if (TUNING)
             C.bishopTrapped += cs[side];
         }
       } else {
         if ((sq == A2 || sq == B1) && GetBit(opponentPawns, B3) && GetBit(opponentPawns, C2)) {
           s += BISHOP_TRAPPED;
 
-          if (T)
+          if (TUNING)
             C.bishopTrapped += cs[side];
         } else if ((sq == H2 || sq == G1) && GetBit(opponentPawns, G3) && GetBit(opponentPawns, F2)) {
           s += BISHOP_TRAPPED;
 
-          if (T)
+          if (TUNING)
             C.bishopTrapped += cs[side];
         }
       }
@@ -320,20 +315,20 @@ INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
       int numOpenFiles = 8 - BitCount(Fill(board->pieces[WHITE_PAWN] | board->pieces[BLACK_PAWN], N) & 0xFFULL);
       s += ROOK_OPEN_FILE_OFFSET * numOpenFiles;
 
-      if (T)
+      if (TUNING)
         C.rookOpenFileOffset += cs[side] * numOpenFiles;
 
       if (!(FILE_MASKS[File(sq)] & myPawns)) {
         if (!(FILE_MASKS[File(sq)] & opponentPawns)) {
           s += ROOK_OPEN_FILE;
 
-          if (T)
+          if (TUNING)
             C.rookOpenFile += cs[side];
         } else {
           if (!(movement & FORWARD_RANK_MASKS[side][Rank(sq)] & opponentPawns & data->attacks[xside][PAWN])) {
             s += ROOK_SEMI_OPEN;
 
-            if (T)
+            if (TUNING)
               C.rookSemiOpen += cs[side];
           }
         }
@@ -342,7 +337,7 @@ INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
       if (movement & data->openFiles) {
         s += ROOK_TO_OPEN;
 
-        if (T)
+        if (TUNING)
           C.rookToOpen += cs[side];
       }
 
@@ -350,24 +345,24 @@ INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
         if ((sq == A1 || sq == A2 || sq == B1) && (data->kingSq[side] == C1 || data->kingSq[side] == B1)) {
           s += ROOK_TRAPPED;
 
-          if (T)
+          if (TUNING)
             C.rookTrapped += cs[side];
         } else if ((sq == H1 || sq == H2 || sq == G1) && (data->kingSq[side] == F1 || data->kingSq[side] == G1)) {
           s += ROOK_TRAPPED;
 
-          if (T)
+          if (TUNING)
             C.rookTrapped += cs[side];
         }
       } else {
         if ((sq == A8 || sq == A7 || sq == B8) && (data->kingSq[side] == B8 || data->kingSq[side] == C8)) {
           s += ROOK_TRAPPED;
 
-          if (T)
+          if (TUNING)
             C.rookTrapped += cs[side];
         } else if ((sq == H8 || sq == H7 || sq == G8) && (data->kingSq[side] == F8 || data->kingSq[side] == G8)) {
           s += ROOK_TRAPPED;
 
-          if (T)
+          if (TUNING)
             C.rookTrapped += cs[side];
         }
       }
@@ -375,7 +370,7 @@ INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
       if (FILE_MASKS[File(sq)] & PieceBB(board, ROOK, xside)) {
         s += QUEEN_OPPOSITE_ROOK;
 
-        if (T)
+        if (TUNING)
           C.queenOppositeRook += cs[side];
       }
 
@@ -383,7 +378,7 @@ INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
           !(FILE_MASKS[File(sq)] & myPawns)) {
         s += QUEEN_ROOK_BATTERY;
 
-        if (T)
+        if (TUNING)
           C.queenRookBattery += cs[side];
       }
     }
@@ -395,7 +390,7 @@ INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
 }
 
 // Threats bonus (piece attacks piece)
-INLINE TaperedScore Threats(Board* board, EvalData* data, const int side) {
+INLINE TaperedScore Threats(Board* board, EvalData* data, Color side) {
   TaperedScore s = S(0, 0);
 
   const int xside = side ^ 1;
@@ -419,19 +414,19 @@ INLINE TaperedScore Threats(Board* board, EvalData* data, const int side) {
         case KNIGHT:
           s += KNIGHT_THREATS[attacked];
 
-          if (T)
+          if (TUNING)
             C.knightThreats[attacked] += cs[side];
           break;
         case BISHOP:
           s += BISHOP_THREATS[attacked];
 
-          if (T)
+          if (TUNING)
             C.bishopThreats[attacked] += cs[side];
           break;
         case ROOK:
           s += ROOK_THREATS[attacked];
 
-          if (T)
+          if (TUNING)
             C.rookThreats[attacked] += cs[side];
           break;
       }
@@ -444,7 +439,7 @@ INLINE TaperedScore Threats(Board* board, EvalData* data, const int side) {
   if (kingThreats) {
     s += KING_THREAT;
 
-    if (T)
+    if (TUNING)
       C.kingThreat += cs[side];
   }
 
@@ -465,7 +460,7 @@ INLINE TaperedScore Threats(Board* board, EvalData* data, const int side) {
   s +=
     BitCount(pawnPushAttacks) * PAWN_PUSH_THREAT + BitCount(pawnPushAttacks & board->pinned) * PAWN_PUSH_THREAT_PINNED;
 
-  if (T) {
+  if (TUNING) {
     C.pawnThreat += cs[side] * BitCount(pawnThreats);
     C.hangingThreat += cs[side] * BitCount(hangingPieces);
     C.pawnPushThreat += cs[side] * BitCount(pawnPushAttacks);
@@ -487,7 +482,7 @@ INLINE TaperedScore Threats(Board* board, EvalData* data, const int side) {
                              ~PieceBB(board, PAWN, side) & ~covered & data->twoAttacks[side];
     s += BitCount(rookQueenHits) * ROOK_CHECK_QUEEN;
 
-    if (T) {
+    if (TUNING) {
       C.knightCheckQueen += cs[side] * BitCount(knightQueenHits);
       C.bishopCheckQueen += cs[side] * BitCount(bishopQueenHits);
       C.rookCheckQueen += cs[side] * BitCount(rookQueenHits);
@@ -497,7 +492,7 @@ INLINE TaperedScore Threats(Board* board, EvalData* data, const int side) {
   return s;
 }
 
-INLINE TaperedScore KingSafety(Board* board, EvalData* data, const int side) {
+INLINE TaperedScore KingSafety(Board* board, EvalData* data, Color side) {
   TaperedScore s       = S(0, 0);
   TaperedScore shelter = S(0, 0);
 
@@ -516,7 +511,7 @@ INLINE TaperedScore KingSafety(Board* board, EvalData* data, const int side) {
     BitBoard ourPawnFile = ourPawns & FILE_MASKS[file];
     int pawnRank         = ourPawnFile ? (side ? 7 - Rank(LSB(ourPawnFile)) : Rank(MSB(ourPawnFile))) : 0;
     shelter += PAWN_SHELTER[adjustedFile][pawnRank];
-    if (T)
+    if (TUNING)
       C.pawnShelter[adjustedFile][pawnRank] += cs[side];
 
     BitBoard opponentPawnFile = opponentPawns & FILE_MASKS[file];
@@ -524,12 +519,12 @@ INLINE TaperedScore KingSafety(Board* board, EvalData* data, const int side) {
     if (pawnRank && pawnRank == theirRank + 1) {
       shelter += BLOCKED_PAWN_STORM[theirRank];
 
-      if (T)
+      if (TUNING)
         C.blockedPawnStorm[theirRank] += cs[side];
     } else {
       shelter += PAWN_STORM[adjustedFile][theirRank];
 
-      if (T)
+      if (TUNING)
         C.pawnStorm[adjustedFile][theirRank] += cs[side];
     }
   }
@@ -537,7 +532,7 @@ INLINE TaperedScore KingSafety(Board* board, EvalData* data, const int side) {
   uint8_t rights = side == WHITE ? (board->castling & 0xC) : (board->castling & 0x3);
 
   shelter += CAN_CASTLE * BitCount((uint64_t) rights);
-  if (T)
+  if (TUNING)
     C.castlingRights += cs[side] * BitCount((uint64_t) rights);
 
   BitBoard kingArea = data->kingArea[side];
@@ -569,7 +564,7 @@ INLINE TaperedScore KingSafety(Board* board, EvalData* data, const int side) {
   if (danger > 0)
     s += S(-danger * danger / 1024, -danger / 32);
 
-  if (T) {
+  if (TUNING) {
     C.ks += s * cs[side];
     C.danger[side] = danger;
 
@@ -589,7 +584,7 @@ INLINE TaperedScore KingSafety(Board* board, EvalData* data, const int side) {
 }
 
 // Space evaluation
-INLINE TaperedScore SpaceEval(Board* board, EvalData* data, const int side) {
+INLINE TaperedScore SpaceEval(Board* board, EvalData* data, Color side) {
   static const BitBoard CENTER_FILES = (C_FILE | D_FILE | E_FILE | F_FILE) & ~(RANK_1 | RANK_8);
 
   TaperedScore s  = S(0, 0);
@@ -607,13 +602,13 @@ INLINE TaperedScore SpaceEval(Board* board, EvalData* data, const int side) {
 
   s += S((SPACE * scalar) / 1024, 0);
 
-  if (T)
+  if (TUNING)
     C.space += cs[side] * scalar;
 
   return s;
 }
 
-INLINE TaperedScore Imbalance(Board* board, const int side) {
+INLINE TaperedScore Imbalance(Board* board, Color side) {
   TaperedScore s  = S(0, 0);
   const int xside = side ^ 1;
 
@@ -621,7 +616,7 @@ INLINE TaperedScore Imbalance(Board* board, const int side) {
     for (int j = PAWN; j < i; j++) {
       s += IMBALANCE[i][j] * BitCount(board->pieces[2 * i + side]) * BitCount(board->pieces[2 * j + xside]);
 
-      if (T)
+      if (TUNING)
         C.imbalance[i][j] += BitCount(board->pieces[2 * i + side]) * BitCount(board->pieces[2 * j + xside]) * cs[side];
     }
   }
@@ -641,7 +636,7 @@ INLINE TaperedScore Complexity(Board* board, Score eg) {
 
   Score complexity = pawns * COMPLEXITY_PAWNS + pawnsBothSides * COMPLEXITY_PAWNS_BOTH_SIDES + COMPLEXITY_OFFSET;
 
-  if (T) {
+  if (TUNING) {
     C.complexPawns          = pawns;
     C.complexPawnsBothSides = pawnsBothSides;
     C.complexOffset         = 1;
@@ -652,10 +647,10 @@ INLINE TaperedScore Complexity(Board* board, Score eg) {
   return S(0, bound);
 }
 
-void SetContempt(int* dest, int stm) {
-  int contempt  = CONTEMPT;
-  dest[stm]     = contempt;
-  dest[stm ^ 1] = -contempt;
+void SetContempt(Score* dest, Color stm) {
+  Score contempt = CONTEMPT;
+  dest[stm]      = contempt;
+  dest[stm ^ 1]  = -contempt;
 }
 
 // Main evaluation method
@@ -678,13 +673,13 @@ Score Evaluate(Board* board, ThreadData* thread) {
   InitEvalData(&data, board);
 
   TaperedScore s;
-  if (!T) {
+  if (!TUNING) {
     s = board->stm == WHITE ? board->mat : -board->mat;
   } else {
     s = MaterialValue(board, WHITE) - MaterialValue(board, BLACK);
   }
 
-  if (!T) {
+  if (!TUNING) {
     PawnHashEntry* pawnEntry = TTPawnProbe(board->pawnZobrist, thread);
     if (pawnEntry != NULL) {
       s += pawnEntry->s;
@@ -700,7 +695,7 @@ Score Evaluate(Board* board, ThreadData* thread) {
 
   s += Imbalance(board, WHITE) - Imbalance(board, BLACK);
 
-  if (T || abs(ScoreMG(s) + ScoreEG(s)) / 2 < 1024) {
+  if (TUNING || abs(ScoreMG(s) + ScoreEG(s)) / 2 < 1024) {
     s += PieceEval(board, &data, WHITE_KNIGHT) - PieceEval(board, &data, BLACK_KNIGHT);
     s += PieceEval(board, &data, WHITE_BISHOP) - PieceEval(board, &data, BLACK_BISHOP);
     s += PieceEval(board, &data, WHITE_ROOK) - PieceEval(board, &data, BLACK_ROOK);
@@ -721,7 +716,7 @@ Score Evaluate(Board* board, ThreadData* thread) {
   int phase = GetPhase(board);
   Score res = (phase * ScoreMG(s) + (128 - phase) * ScoreEG(s)) / 128;
 
-  if (T)
+  if (TUNING)
     C.ss = res >= 0 ? WHITE : BLACK;
 
   // scale the score

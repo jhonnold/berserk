@@ -1,5 +1,5 @@
 // Berserk is a UCI compliant chess engine written in C
-// Copyright (C) 2024 Jay Honnold
+// Copyright (C) 2026 Jay Honnold
 
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -25,24 +25,18 @@
 #include "types.h"
 #include "util.h"
 
-#ifdef TUNE
-#define T 1
-#else
-#define T 0
-#endif
-
-inline PawnHashEntry* TTPawnProbe(uint64_t hash, ThreadData* thread) {
+PawnHashEntry* TTPawnProbe(Key hash, ThreadData* thread) {
   PawnHashEntry* entry = &thread->pawnHashTable[(hash & PAWN_TABLE_MASK)];
   return entry->hash == hash ? entry : NULL;
 }
 
-inline void TTPawnPut(uint64_t hash, TaperedScore s, BitBoard passedPawns, ThreadData* thread) {
+void TTPawnPut(Key hash, TaperedScore s, BitBoard passedPawns, ThreadData* thread) {
   PawnHashEntry* entry = &thread->pawnHashTable[(hash & PAWN_TABLE_MASK)];
   *entry               = (PawnHashEntry) {.hash = hash, .s = s, .passedPawns = passedPawns};
 }
 
 // Standard pawn and passer evaluation
-TaperedScore PawnEval(Board* board, EvalData* data, int side) {
+TaperedScore PawnEval(Board* board, EvalData* data, Color side) {
   TaperedScore s = 0;
 
   int xside      = side ^ 1;
@@ -74,33 +68,33 @@ TaperedScore PawnEval(Board* board, EvalData* data, int side) {
 
     s += DEFENDED_PAWN * BitCount(defenders);
 
-    if (T)
+    if (TUNING)
       C.defendedPawns += cs[side] * BitCount(defenders);
 
     if (doubled) {
       s += DOUBLED_PAWN;
 
-      if (T)
+      if (TUNING)
         C.doubledPawns += cs[side];
     }
 
     if (!neighbors) {
       s += ISOLATED_PAWN[adjustedFile] + !opposed * OPEN_ISOLATED_PAWN;
 
-      if (T) {
+      if (TUNING) {
         C.isolatedPawns[adjustedFile] += cs[side];
         C.openIsolatedPawns += cs[side] * !opposed;
       }
     } else if (backwards) {
       s += BACKWARDS_PAWN;
 
-      if (T)
+      if (TUNING)
         C.backwardsPawns += cs[side];
     } else if (defenders | connected) {
       int scalar = 2 + !!connected - !!opposed;
       s += CONNECTED_PAWN[adjustedFile][adjustedRank] * scalar;
 
-      if (T)
+      if (TUNING)
         C.connectedPawn[adjustedFile][adjustedRank] += cs[side] * scalar;
 
       // candidate passers
@@ -110,7 +104,7 @@ TaperedScore PawnEval(Board* board, EvalData* data, int side) {
         if (enoughSupport) {
           s += CANDIDATE_PASSER[adjustedRank] + adjustedFile * CANDIDATE_EDGE_DISTANCE;
 
-          if (T) {
+          if (TUNING) {
             C.candidatePasser[adjustedRank] += cs[side];
             C.candidateEdgeDistance += cs[side] * adjustedFile;
           }
@@ -127,7 +121,7 @@ TaperedScore PawnEval(Board* board, EvalData* data, int side) {
   return s;
 }
 
-TaperedScore PasserEval(Board* board, EvalData* data, int side) {
+TaperedScore PasserEval(Board* board, EvalData* data, Color side) {
   TaperedScore s = 0;
   int xside      = side ^ 1;
 
@@ -143,7 +137,7 @@ TaperedScore PasserEval(Board* board, EvalData* data, int side) {
 
     s += PASSED_PAWN[adjustedRank] + PASSED_PAWN_EDGE_DISTANCE * adjustedFile;
 
-    if (T) {
+    if (TUNING) {
       C.passedPawn[adjustedRank] += cs[side];
       C.passedPawnEdgeDistance += cs[side] * adjustedFile;
     }
@@ -157,13 +151,13 @@ TaperedScore PasserEval(Board* board, EvalData* data, int side) {
 
       s += PASSED_PAWN_KING_PROXIMITY * Min(4, Max(opponentDistance - myDistance, -4));
 
-      if (T)
+      if (TUNING)
         C.passedPawnKingProximity += cs[side] * Min(4, Max(opponentDistance - myDistance, -4));
 
       if (!(bb & data->allAttacks[side])) {
         s += PASSED_PAWN_UNSUPPORTED;
 
-        if (T)
+        if (TUNING)
           C.passedPawnUnsupported += cs[side];
       }
 
@@ -173,7 +167,7 @@ TaperedScore PasserEval(Board* board, EvalData* data, int side) {
       if (enemySliderBehind) {
         s += PASSED_PAWN_ENEMY_SLIDER_BEHIND;
 
-        if (T)
+        if (TUNING)
           C.passedPawnEnemySliderBehind += cs[side];
       }
 
@@ -189,7 +183,7 @@ TaperedScore PasserEval(Board* board, EvalData* data, int side) {
         if (safeAdvance) {
           s += PASSED_PAWN_ADVANCE_DEFENDED[adjustedRank];
 
-          if (T)
+          if (TUNING)
             C.passedPawnAdvance[adjustedRank] += cs[side];
         }
 
@@ -199,7 +193,7 @@ TaperedScore PasserEval(Board* board, EvalData* data, int side) {
               PieceBB(board, KNIGHT, xside)) {
             s += PASSED_PAWN_OUTSIDE_V_KNIGHT;
 
-            if (T)
+            if (TUNING)
               C.passedPawnOutsideVKnight += cs[side];
           }
         }
@@ -210,7 +204,7 @@ TaperedScore PasserEval(Board* board, EvalData* data, int side) {
           if (Min(5, Distance(sq, promoSq)) < Distance(data->kingSq[xside], promoSq) - (board->stm == xside)) {
             s += PASSED_PAWN_SQ_RULE;
 
-            if (T)
+            if (TUNING)
               C.passedPawnSqRule += cs[side];
           }
         }

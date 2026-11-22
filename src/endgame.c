@@ -1,5 +1,5 @@
 // Berserk is a UCI compliant chess engine written in C
-// Copyright (C) 2024 Jay Honnold
+// Copyright (C) 2026 Jay Honnold
 
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -31,9 +31,35 @@ static const uint8_t kpkResults[2 * 64 * 64 * 24 / 8] = {
 
 static const int WINNING_ENDGAME = 10000;
 
+// The following KPK code is modified for my use from Cheng (as is the dataset)
+static uint8_t GetKPKBit(uint32_t bit) {
+  return (uint8_t) (kpkResults[bit >> 3] & (1U << (bit & 7)));
+}
+
+static uint32_t KPKIndex(Square ssKing, Square wsKing, Square p, Color stm) {
+  int f = File(p);
+  int x = f > 3 ? 7 : 0;
+
+  ssKing ^= x;
+  wsKing ^= x;
+  p ^= x;
+  f ^= x;
+
+  uint32_t pawn = (((p & 0x38) - 8) >> 1) | f;
+
+  return (uint32_t) ssKing | ((uint32_t) wsKing << 6) | ((uint32_t) stm << 12) | ((uint32_t) pawn << 13);
+}
+
+static uint8_t KPKDraw(Color ss, Square ssKing, Square wsKing, Square p, Color stm) {
+  uint32_t x   = (ss == WHITE) ? 0u : 0x38u;
+  uint32_t idx = KPKIndex(ssKing ^ x, wsKing ^ x, p ^ x, ss ^ stm);
+
+  return GetKPKBit(idx);
+}
+
 // Returns an offset for getting king's close
 // and pushing to corner
-int Push(Board* board, int ss) {
+static int Push(Board* board, Color ss) {
   int s = 0;
 
   int ssKingSq = LSB(PieceBB(board, KING, ss));
@@ -50,7 +76,7 @@ int Push(Board* board, int ss) {
   return s;
 }
 
-int StaticMaterialScore(int side, Board* board) {
+static int StaticMaterialScore(Color side, Board* board) {
   int s = 0;
   for (int p = MakePiece(PAWN, side); p <= MakePiece(QUEEN, side); p += 2)
     s += BitCount(board->pieces[p]) * STATIC_MATERIAL_VALUE[TypeOf(p)];
@@ -58,7 +84,7 @@ int StaticMaterialScore(int side, Board* board) {
   return s;
 }
 
-int EvaluateKXK(Board* board) {
+Score EvaluateKXK(Board* board) {
   if (board->pieces[WHITE_QUEEN] | board->pieces[BLACK_QUEEN] | board->pieces[WHITE_ROOK] | board->pieces[BLACK_ROOK]) {
     int ss = (board->pieces[WHITE_QUEEN] | board->pieces[WHITE_ROOK]) ? WHITE : BLACK;
     return ss == board->stm ? WINNING_ENDGAME + Push(board, ss) : -WINNING_ENDGAME - Push(board, ss);
@@ -84,7 +110,7 @@ int EvaluateKXK(Board* board) {
   return UNKNOWN;
 }
 
-int EvaluateMaterialOnlyEndgame(Board* board) {
+Score EvaluateMaterialOnlyEndgame(Board* board) {
   int whiteMaterial   = StaticMaterialScore(WHITE, board);
   int whitePieceCount = BitCount(OccBB(board, WHITE));
 
@@ -113,30 +139,4 @@ int EvaluateMaterialOnlyEndgame(Board* board) {
 
     return ss == board->stm ? eval : -eval;
   }
-}
-
-// The following KPK code is modified for my use from Cheng (as is the dataset)
-uint8_t GetKPKBit(uint32_t bit) {
-  return (uint8_t) (kpkResults[bit >> 3] & (1U << (bit & 7)));
-}
-
-uint32_t KPKIndex(int ssKing, int wsKing, int p, int stm) {
-  int f = File(p);
-  int x = f > 3 ? 7 : 0;
-
-  ssKing ^= x;
-  wsKing ^= x;
-  p ^= x;
-  f ^= x;
-
-  uint32_t pawn = (((p & 0x38) - 8) >> 1) | f;
-
-  return (uint32_t) ssKing | ((uint32_t) wsKing << 6) | ((uint32_t) stm << 12) | ((uint32_t) pawn << 13);
-}
-
-uint8_t KPKDraw(int ss, int ssKing, int wsKing, int p, int stm) {
-  uint32_t x   = (ss == WHITE) ? 0u : 0x38u;
-  uint32_t idx = KPKIndex(ssKing ^ x, wsKing ^ x, p ^ x, ss ^ stm);
-
-  return GetKPKBit(idx);
 }

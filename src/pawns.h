@@ -1,5 +1,5 @@
 // Berserk is a UCI compliant chess engine written in C
-// Copyright (C) 2024 Jay Honnold
+// Copyright (C) 2026 Jay Honnold
 
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -22,7 +22,7 @@
 
 typedef struct {
   TaperedScore s;
-  uint64_t hash;
+  Key hash;
   BitBoard passedPawns;
 } PawnHashEntry;
 
@@ -34,10 +34,10 @@ typedef struct {
 #define PAWN_TABLE_SIZE (1ULL << 16)
 #endif
 
-PawnHashEntry* TTPawnProbe(uint64_t hash, ThreadData* thread);
-void TTPawnPut(uint64_t hash, TaperedScore s, BitBoard passedPawns, ThreadData* thread);
+PawnHashEntry* TTPawnProbe(Key hash, ThreadData* thread);
+void TTPawnPut(Key hash, TaperedScore s, BitBoard passedPawns, ThreadData* thread);
 
-TaperedScore PawnEval(Board* board, EvalData* data, int side);
-TaperedScore PasserEval(Board* board, EvalData* data, int side);
+TaperedScore PawnEval(Board* board, EvalData* data, Color side);
+TaperedScore PasserEval(Board* board, EvalData* data, Color side);
 
 #endif

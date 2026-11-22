@@ -25,6 +25,13 @@
 
 #define EVAL_UNKNOWN 2046
 
+// TUNE builds also count each eval term into C for the tuner
+#ifdef TUNE
+#define TUNING 1
+#else
+#define TUNING 0
+#endif
+
 // HCE scores are already on a 100cp scale, so printing leaves them as they are
 INLINE double Normalize(Score s) {
   return s;
@@ -141,17 +148,14 @@ extern EvalCoeffs C;
 extern const int cs[2]; // +1 for white, -1 for black, the sign of a side's coefficients
 
 extern const int PHASE_VALUES[6];
-extern const int MAX_PHASE;
 extern const int MAX_SCALE;
-extern const int PHASE_MULTIPLIERS[5];
 
 extern const int STATIC_MATERIAL_VALUE[7];
 
-int IsOCB(Board* board);
-int Scale(Board* board, int ss);
+int Scale(Board* board, Color ss);
 int GetPhase(Board* board);
 
-TaperedScore MaterialValue(Board* board, int side);
+TaperedScore MaterialValue(Board* board, Color side);
 void SetContempt(Score* dest, Color stm);
 Score Evaluate(Board* board, ThreadData* thread);
 void EvaluateTrace(Board* board);
