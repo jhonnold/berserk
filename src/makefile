@@ -4,7 +4,7 @@ SRC      = attacks.c bench.c berserk.c bits.c board.c datagen.c endgame.c eval.c
 		   pawns.c perft.c random.c search.c see.c tb.c thread.c transposition.c tune.c uci.c util.c weights.c zobrist.c \
 		   tuner/tune.c tuner/util.c pyrrhic/tbprobe.c
 CC       = clang
-VERSION  = 20261114
+VERSION  = 20261114-hce
 DEFS     = -DVERSION=\"$(VERSION)\" -DNDEBUG
 
 # SPSA=1 turns the tunables in tune.h into UCI options (set the default to 1 on a tuning branch)
