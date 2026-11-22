@@ -20,7 +20,6 @@
 #include "bits.h"
 #include "board.h"
 #include "eval.h"
-#include "movegen.h"
 #include "thread.h"
 #include "types.h"
 #include "util.h"

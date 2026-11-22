@@ -16,22 +16,17 @@
 
 #include "eval.h"
 
-#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
 #include "attacks.h"
 #include "bits.h"
 #include "board.h"
 #include "endgame.h"
-#include "move.h"
-#include "movegen.h"
 #include "options.h"
 #include "pawns.h"
 #include "search.h"
 #include "thread.h"
-#include "tuner/tune.h"
 #include "types.h"
 #include "util.h"
 
