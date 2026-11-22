@@ -17,91 +17,102 @@
 #ifndef WEIGHTS_H
 #define WEIGHTS_H
 
+#include "board.h"
 #include "types.h"
+#include "util.h"
 
-#define makeScore(mg, eg) ((int) ((unsigned int) (eg) << 16) + (mg))
-#define S(mg, eg)         (makeScore((mg), (eg)))
-#define scoreMG(s)        ((int16_t) ((uint16_t) ((unsigned) ((s)))))
-#define scoreEG(s)        ((int16_t) ((uint16_t) ((unsigned) ((s) + 0x8000) >> 16)))
-#define psqtIdx(sq)       ((Rank((sq)) << 2) + (File((sq)) > 3 ? File((sq)) ^ 7 : File((sq))))
-#define rel(sq, side)     ((side) ? MIRROR[(sq)] : (sq))
+// S() packs an mg and eg pair; a macro so the weight tables can use it as a constant
+#define S(mg, eg) ((int) ((unsigned int) (eg) << 16) + (mg))
 
-extern const int MIRROR[];
-extern Score PSQT[12][2][64];
-extern Score KNIGHT_POSTS[2][64];
-extern Score BISHOP_POSTS[2][64];
+INLINE Score ScoreMG(TaperedScore s) {
+  return (int16_t) (uint16_t) (unsigned) s;
+}
 
-extern const Score MATERIAL_VALUES[7];
-extern const Score BISHOP_PAIR;
+INLINE Score ScoreEG(TaperedScore s) {
+  return (int16_t) (uint16_t) ((unsigned) (s + 0x8000) >> 16);
+}
 
-extern const Score PAWN_PSQT[2][32];
-extern const Score KNIGHT_PSQT[2][32];
-extern const Score BISHOP_PSQT[2][32];
-extern const Score ROOK_PSQT[2][32];
-extern const Score QUEEN_PSQT[2][32];
-extern const Score KING_PSQT[2][32];
+// index into the 32 square (left/right mirrored) weight tables
+INLINE int PsqtIdx(Square sq) {
+  return (Rank(sq) << 2) + (File(sq) > 3 ? File(sq) ^ 7 : File(sq));
+}
 
-extern const Score KNIGHT_POST_PSQT[12];
-extern const Score BISHOP_POST_PSQT[12];
+extern const int MIRROR[64];
+extern TaperedScore PSQT[12][2][64];
+extern TaperedScore KNIGHT_POSTS[2][64];
+extern TaperedScore BISHOP_POSTS[2][64];
 
-extern const Score KNIGHT_MOBILITIES[9];
-extern const Score BISHOP_MOBILITIES[14];
-extern const Score ROOK_MOBILITIES[15];
-extern const Score QUEEN_MOBILITIES[28];
-extern const Score KING_MOBILITIES[9];
+extern const TaperedScore MATERIAL_VALUES[7];
+extern const TaperedScore BISHOP_PAIR;
 
-extern const Score MINOR_BEHIND_PAWN;
-extern const Score KNIGHT_OUTPOST_REACHABLE;
-extern const Score BISHOP_OUTPOST_REACHABLE;
-extern const Score BISHOP_TRAPPED;
-extern const Score ROOK_TRAPPED;
-extern const Score BAD_BISHOP_PAWNS;
-extern const Score DRAGON_BISHOP;
-extern const Score ROOK_OPEN_FILE_OFFSET;
-extern const Score ROOK_OPEN_FILE;
-extern const Score ROOK_SEMI_OPEN;
-extern const Score ROOK_TO_OPEN;
-extern const Score QUEEN_OPPOSITE_ROOK;
-extern const Score QUEEN_ROOK_BATTERY;
+extern const TaperedScore PAWN_PSQT[2][32];
+extern const TaperedScore KNIGHT_PSQT[2][32];
+extern const TaperedScore BISHOP_PSQT[2][32];
+extern const TaperedScore ROOK_PSQT[2][32];
+extern const TaperedScore QUEEN_PSQT[2][32];
+extern const TaperedScore KING_PSQT[2][32];
 
-extern const Score DEFENDED_PAWN;
-extern const Score DOUBLED_PAWN;
-extern const Score ISOLATED_PAWN[4];
-extern const Score OPEN_ISOLATED_PAWN;
-extern const Score BACKWARDS_PAWN;
-extern const Score CONNECTED_PAWN[4][8];
-extern const Score CANDIDATE_PASSER[8];
-extern const Score CANDIDATE_EDGE_DISTANCE;
+extern const TaperedScore KNIGHT_POST_PSQT[12];
+extern const TaperedScore BISHOP_POST_PSQT[12];
 
-extern const Score PASSED_PAWN[8];
-extern const Score PASSED_PAWN_ADVANCE_DEFENDED[5];
-extern const Score PASSED_PAWN_EDGE_DISTANCE;
-extern const Score PASSED_PAWN_KING_PROXIMITY;
-extern const Score PASSED_PAWN_ENEMY_SLIDER_BEHIND;
-extern const Score PASSED_PAWN_SQ_RULE;
-extern const Score PASSED_PAWN_UNSUPPORTED;
-extern const Score PASSED_PAWN_OUTSIDE_V_KNIGHT;
+extern const TaperedScore KNIGHT_MOBILITIES[9];
+extern const TaperedScore BISHOP_MOBILITIES[14];
+extern const TaperedScore ROOK_MOBILITIES[15];
+extern const TaperedScore QUEEN_MOBILITIES[28];
+extern const TaperedScore KING_MOBILITIES[9];
 
-extern const Score KNIGHT_THREATS[6];
-extern const Score BISHOP_THREATS[6];
-extern const Score ROOK_THREATS[6];
-extern const Score KING_THREAT;
-extern const Score PAWN_THREAT;
-extern const Score PAWN_PUSH_THREAT;
-extern const Score PAWN_PUSH_THREAT_PINNED;
-extern const Score HANGING_THREAT;
-extern const Score KNIGHT_CHECK_QUEEN;
-extern const Score BISHOP_CHECK_QUEEN;
-extern const Score ROOK_CHECK_QUEEN;
+extern const TaperedScore MINOR_BEHIND_PAWN;
+extern const TaperedScore KNIGHT_OUTPOST_REACHABLE;
+extern const TaperedScore BISHOP_OUTPOST_REACHABLE;
+extern const TaperedScore BISHOP_TRAPPED;
+extern const TaperedScore ROOK_TRAPPED;
+extern const TaperedScore BAD_BISHOP_PAWNS;
+extern const TaperedScore DRAGON_BISHOP;
+extern const TaperedScore ROOK_OPEN_FILE_OFFSET;
+extern const TaperedScore ROOK_OPEN_FILE;
+extern const TaperedScore ROOK_SEMI_OPEN;
+extern const TaperedScore ROOK_TO_OPEN;
+extern const TaperedScore QUEEN_OPPOSITE_ROOK;
+extern const TaperedScore QUEEN_ROOK_BATTERY;
+
+extern const TaperedScore DEFENDED_PAWN;
+extern const TaperedScore DOUBLED_PAWN;
+extern const TaperedScore ISOLATED_PAWN[4];
+extern const TaperedScore OPEN_ISOLATED_PAWN;
+extern const TaperedScore BACKWARDS_PAWN;
+extern const TaperedScore CONNECTED_PAWN[4][8];
+extern const TaperedScore CANDIDATE_PASSER[8];
+extern const TaperedScore CANDIDATE_EDGE_DISTANCE;
+
+extern const TaperedScore PASSED_PAWN[8];
+extern const TaperedScore PASSED_PAWN_ADVANCE_DEFENDED[5];
+extern const TaperedScore PASSED_PAWN_EDGE_DISTANCE;
+extern const TaperedScore PASSED_PAWN_KING_PROXIMITY;
+extern const TaperedScore PASSED_PAWN_ENEMY_SLIDER_BEHIND;
+extern const TaperedScore PASSED_PAWN_SQ_RULE;
+extern const TaperedScore PASSED_PAWN_UNSUPPORTED;
+extern const TaperedScore PASSED_PAWN_OUTSIDE_V_KNIGHT;
+
+extern const TaperedScore KNIGHT_THREATS[6];
+extern const TaperedScore BISHOP_THREATS[6];
+extern const TaperedScore ROOK_THREATS[6];
+extern const TaperedScore KING_THREAT;
+extern const TaperedScore PAWN_THREAT;
+extern const TaperedScore PAWN_PUSH_THREAT;
+extern const TaperedScore PAWN_PUSH_THREAT_PINNED;
+extern const TaperedScore HANGING_THREAT;
+extern const TaperedScore KNIGHT_CHECK_QUEEN;
+extern const TaperedScore BISHOP_CHECK_QUEEN;
+extern const TaperedScore ROOK_CHECK_QUEEN;
 
 extern const Score SPACE;
 
-extern const Score IMBALANCE[5][5];
+extern const TaperedScore IMBALANCE[5][5];
 
-extern const Score PAWN_SHELTER[4][8];
-extern const Score PAWN_STORM[4][8];
-extern const Score BLOCKED_PAWN_STORM[8];
-extern const Score CAN_CASTLE;
+extern const TaperedScore PAWN_SHELTER[4][8];
+extern const TaperedScore PAWN_STORM[4][8];
+extern const TaperedScore BLOCKED_PAWN_STORM[8];
+extern const TaperedScore CAN_CASTLE;
 
 extern const Score COMPLEXITY_PAWNS;
 extern const Score COMPLEXITY_PAWNS_BOTH_SIDES;

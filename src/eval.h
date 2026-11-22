@@ -151,7 +151,7 @@ int IsOCB(Board* board);
 int Scale(Board* board, int ss);
 int GetPhase(Board* board);
 
-Score MaterialValue(Board* board, int side);
+TaperedScore MaterialValue(Board* board, int side);
 void SetContempt(Score* dest, Color stm);
 Score Evaluate(Board* board, ThreadData* thread);
 void EvaluateTrace(Board* board);

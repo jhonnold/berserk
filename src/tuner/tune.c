@@ -1039,8 +1039,8 @@ double EvaluateCoeffs(Position* position, Weights* weights, EvalGradientData* gd
   if (TUNE_KS)
     EvaluateKingSafetyValues(&mg, &eg, position, weights, gd);
   else {
-    mg += scoreMG(position->coeffs.ks);
-    eg += scoreEG(position->coeffs.ks);
+    mg += ScoreMG(position->coeffs.ks);
+    eg += ScoreEG(position->coeffs.ks);
   }
 
   EvaluateComplexityValues(&mg, &eg, position, weights, gd);
@@ -1332,240 +1332,240 @@ void ShufflePositions(int n, Position* positions) {
 
 void InitMaterialWeights(Weights* weights) {
   for (int pc = PAWN; pc < KING; pc++) {
-    weights->pieces[pc].mg.value = scoreMG(MATERIAL_VALUES[pc]);
-    weights->pieces[pc].eg.value = scoreEG(MATERIAL_VALUES[pc]);
+    weights->pieces[pc].mg.value = ScoreMG(MATERIAL_VALUES[pc]);
+    weights->pieces[pc].eg.value = ScoreEG(MATERIAL_VALUES[pc]);
   }
 }
 
 void InitPsqtWeights(Weights* weights) {
   for (int sq = 0; sq < 32; sq++) {
     for (int i = 0; i < 2; i++) {
-      weights->psqt[PAWN][i][sq].mg.value = scoreMG(PAWN_PSQT[i][sq]);
-      weights->psqt[PAWN][i][sq].eg.value = scoreEG(PAWN_PSQT[i][sq]);
+      weights->psqt[PAWN][i][sq].mg.value = ScoreMG(PAWN_PSQT[i][sq]);
+      weights->psqt[PAWN][i][sq].eg.value = ScoreEG(PAWN_PSQT[i][sq]);
 
-      weights->psqt[KNIGHT][i][sq].mg.value = scoreMG(KNIGHT_PSQT[i][sq]);
-      weights->psqt[KNIGHT][i][sq].eg.value = scoreEG(KNIGHT_PSQT[i][sq]);
+      weights->psqt[KNIGHT][i][sq].mg.value = ScoreMG(KNIGHT_PSQT[i][sq]);
+      weights->psqt[KNIGHT][i][sq].eg.value = ScoreEG(KNIGHT_PSQT[i][sq]);
 
-      weights->psqt[BISHOP][i][sq].mg.value = scoreMG(BISHOP_PSQT[i][sq]);
-      weights->psqt[BISHOP][i][sq].eg.value = scoreEG(BISHOP_PSQT[i][sq]);
+      weights->psqt[BISHOP][i][sq].mg.value = ScoreMG(BISHOP_PSQT[i][sq]);
+      weights->psqt[BISHOP][i][sq].eg.value = ScoreEG(BISHOP_PSQT[i][sq]);
 
-      weights->psqt[ROOK][i][sq].mg.value = scoreMG(ROOK_PSQT[i][sq]);
-      weights->psqt[ROOK][i][sq].eg.value = scoreEG(ROOK_PSQT[i][sq]);
+      weights->psqt[ROOK][i][sq].mg.value = ScoreMG(ROOK_PSQT[i][sq]);
+      weights->psqt[ROOK][i][sq].eg.value = ScoreEG(ROOK_PSQT[i][sq]);
 
-      weights->psqt[QUEEN][i][sq].mg.value = scoreMG(QUEEN_PSQT[i][sq]);
-      weights->psqt[QUEEN][i][sq].eg.value = scoreEG(QUEEN_PSQT[i][sq]);
+      weights->psqt[QUEEN][i][sq].mg.value = ScoreMG(QUEEN_PSQT[i][sq]);
+      weights->psqt[QUEEN][i][sq].eg.value = ScoreEG(QUEEN_PSQT[i][sq]);
 
-      weights->psqt[KING][i][sq].mg.value = scoreMG(KING_PSQT[i][sq]);
-      weights->psqt[KING][i][sq].eg.value = scoreEG(KING_PSQT[i][sq]);
+      weights->psqt[KING][i][sq].mg.value = ScoreMG(KING_PSQT[i][sq]);
+      weights->psqt[KING][i][sq].eg.value = ScoreEG(KING_PSQT[i][sq]);
     }
   }
 }
 
 void InitPostPsqtWeights(Weights* weights) {
   for (int sq = 0; sq < 12; sq++) {
-    weights->knightPostPsqt[sq].mg.value = scoreMG(KNIGHT_POST_PSQT[sq]);
-    weights->knightPostPsqt[sq].eg.value = scoreEG(KNIGHT_POST_PSQT[sq]);
+    weights->knightPostPsqt[sq].mg.value = ScoreMG(KNIGHT_POST_PSQT[sq]);
+    weights->knightPostPsqt[sq].eg.value = ScoreEG(KNIGHT_POST_PSQT[sq]);
 
-    weights->bishopPostPsqt[sq].mg.value = scoreMG(BISHOP_POST_PSQT[sq]);
-    weights->bishopPostPsqt[sq].eg.value = scoreEG(BISHOP_POST_PSQT[sq]);
+    weights->bishopPostPsqt[sq].mg.value = ScoreMG(BISHOP_POST_PSQT[sq]);
+    weights->bishopPostPsqt[sq].eg.value = ScoreEG(BISHOP_POST_PSQT[sq]);
   }
 }
 
 void InitMobilityWeights(Weights* weights) {
   for (int c = 0; c < 9; c++) {
-    weights->knightMobilities[c].mg.value = scoreMG(KNIGHT_MOBILITIES[c]);
-    weights->knightMobilities[c].eg.value = scoreEG(KNIGHT_MOBILITIES[c]);
+    weights->knightMobilities[c].mg.value = ScoreMG(KNIGHT_MOBILITIES[c]);
+    weights->knightMobilities[c].eg.value = ScoreEG(KNIGHT_MOBILITIES[c]);
   }
 
   for (int c = 0; c < 14; c++) {
-    weights->bishopMobilities[c].mg.value = scoreMG(BISHOP_MOBILITIES[c]);
-    weights->bishopMobilities[c].eg.value = scoreEG(BISHOP_MOBILITIES[c]);
+    weights->bishopMobilities[c].mg.value = ScoreMG(BISHOP_MOBILITIES[c]);
+    weights->bishopMobilities[c].eg.value = ScoreEG(BISHOP_MOBILITIES[c]);
   }
 
   for (int c = 0; c < 15; c++) {
-    weights->rookMobilities[c].mg.value = scoreMG(ROOK_MOBILITIES[c]);
-    weights->rookMobilities[c].eg.value = scoreEG(ROOK_MOBILITIES[c]);
+    weights->rookMobilities[c].mg.value = ScoreMG(ROOK_MOBILITIES[c]);
+    weights->rookMobilities[c].eg.value = ScoreEG(ROOK_MOBILITIES[c]);
   }
 
   for (int c = 0; c < 28; c++) {
-    weights->queenMobilities[c].mg.value = scoreMG(QUEEN_MOBILITIES[c]);
-    weights->queenMobilities[c].eg.value = scoreEG(QUEEN_MOBILITIES[c]);
+    weights->queenMobilities[c].mg.value = ScoreMG(QUEEN_MOBILITIES[c]);
+    weights->queenMobilities[c].eg.value = ScoreEG(QUEEN_MOBILITIES[c]);
   }
 
   for (int c = 0; c < 9; c++) {
-    weights->kingMobilities[c].mg.value = scoreMG(KING_MOBILITIES[c]);
-    weights->kingMobilities[c].eg.value = scoreEG(KING_MOBILITIES[c]);
+    weights->kingMobilities[c].mg.value = ScoreMG(KING_MOBILITIES[c]);
+    weights->kingMobilities[c].eg.value = ScoreEG(KING_MOBILITIES[c]);
   }
 }
 
 void InitThreatWeights(Weights* weights) {
   for (int pc = 0; pc < 6; pc++) {
-    weights->knightThreats[pc].mg.value = scoreMG(KNIGHT_THREATS[pc]);
-    weights->knightThreats[pc].eg.value = scoreEG(KNIGHT_THREATS[pc]);
+    weights->knightThreats[pc].mg.value = ScoreMG(KNIGHT_THREATS[pc]);
+    weights->knightThreats[pc].eg.value = ScoreEG(KNIGHT_THREATS[pc]);
 
-    weights->bishopThreats[pc].mg.value = scoreMG(BISHOP_THREATS[pc]);
-    weights->bishopThreats[pc].eg.value = scoreEG(BISHOP_THREATS[pc]);
+    weights->bishopThreats[pc].mg.value = ScoreMG(BISHOP_THREATS[pc]);
+    weights->bishopThreats[pc].eg.value = ScoreEG(BISHOP_THREATS[pc]);
 
-    weights->rookThreats[pc].mg.value = scoreMG(ROOK_THREATS[pc]);
-    weights->rookThreats[pc].eg.value = scoreEG(ROOK_THREATS[pc]);
+    weights->rookThreats[pc].mg.value = ScoreMG(ROOK_THREATS[pc]);
+    weights->rookThreats[pc].eg.value = ScoreEG(ROOK_THREATS[pc]);
   }
 
-  weights->kingThreat.mg.value = scoreMG(KING_THREAT);
-  weights->kingThreat.eg.value = scoreEG(KING_THREAT);
+  weights->kingThreat.mg.value = ScoreMG(KING_THREAT);
+  weights->kingThreat.eg.value = ScoreEG(KING_THREAT);
 
-  weights->pawnThreat.mg.value = scoreMG(PAWN_THREAT);
-  weights->pawnThreat.eg.value = scoreEG(PAWN_THREAT);
+  weights->pawnThreat.mg.value = ScoreMG(PAWN_THREAT);
+  weights->pawnThreat.eg.value = ScoreEG(PAWN_THREAT);
 
-  weights->pawnPushThreat.mg.value = scoreMG(PAWN_PUSH_THREAT);
-  weights->pawnPushThreat.eg.value = scoreEG(PAWN_PUSH_THREAT);
+  weights->pawnPushThreat.mg.value = ScoreMG(PAWN_PUSH_THREAT);
+  weights->pawnPushThreat.eg.value = ScoreEG(PAWN_PUSH_THREAT);
 
-  weights->pawnPushThreatPinned.mg.value = scoreMG(PAWN_PUSH_THREAT_PINNED);
-  weights->pawnPushThreatPinned.eg.value = scoreEG(PAWN_PUSH_THREAT_PINNED);
+  weights->pawnPushThreatPinned.mg.value = ScoreMG(PAWN_PUSH_THREAT_PINNED);
+  weights->pawnPushThreatPinned.eg.value = ScoreEG(PAWN_PUSH_THREAT_PINNED);
 
-  weights->hangingThreat.mg.value = scoreMG(HANGING_THREAT);
-  weights->hangingThreat.eg.value = scoreEG(HANGING_THREAT);
+  weights->hangingThreat.mg.value = ScoreMG(HANGING_THREAT);
+  weights->hangingThreat.eg.value = ScoreEG(HANGING_THREAT);
 
-  weights->knightCheckQueen.mg.value = scoreMG(KNIGHT_CHECK_QUEEN);
-  weights->knightCheckQueen.eg.value = scoreEG(KNIGHT_CHECK_QUEEN);
+  weights->knightCheckQueen.mg.value = ScoreMG(KNIGHT_CHECK_QUEEN);
+  weights->knightCheckQueen.eg.value = ScoreEG(KNIGHT_CHECK_QUEEN);
 
-  weights->bishopCheckQueen.mg.value = scoreMG(BISHOP_CHECK_QUEEN);
-  weights->bishopCheckQueen.eg.value = scoreEG(BISHOP_CHECK_QUEEN);
+  weights->bishopCheckQueen.mg.value = ScoreMG(BISHOP_CHECK_QUEEN);
+  weights->bishopCheckQueen.eg.value = ScoreEG(BISHOP_CHECK_QUEEN);
 
-  weights->rookCheckQueen.mg.value = scoreMG(ROOK_CHECK_QUEEN);
-  weights->rookCheckQueen.eg.value = scoreEG(ROOK_CHECK_QUEEN);
+  weights->rookCheckQueen.mg.value = ScoreMG(ROOK_CHECK_QUEEN);
+  weights->rookCheckQueen.eg.value = ScoreEG(ROOK_CHECK_QUEEN);
 }
 
 void InitPieceBonusWeights(Weights* weights) {
-  weights->bishopPair.mg.value = scoreMG(BISHOP_PAIR);
-  weights->bishopPair.eg.value = scoreEG(BISHOP_PAIR);
+  weights->bishopPair.mg.value = ScoreMG(BISHOP_PAIR);
+  weights->bishopPair.eg.value = ScoreEG(BISHOP_PAIR);
 
   for (int i = 0; i < 5; i++) {
     for (int j = 0; j < 5; j++) {
-      weights->imbalance[i][j].mg.value = scoreMG(IMBALANCE[i][j]);
-      weights->imbalance[i][j].eg.value = scoreEG(IMBALANCE[i][j]);
+      weights->imbalance[i][j].mg.value = ScoreMG(IMBALANCE[i][j]);
+      weights->imbalance[i][j].eg.value = ScoreEG(IMBALANCE[i][j]);
     }
   }
 
-  weights->minorBehindPawn.mg.value = scoreMG(MINOR_BEHIND_PAWN);
-  weights->minorBehindPawn.eg.value = scoreEG(MINOR_BEHIND_PAWN);
+  weights->minorBehindPawn.mg.value = ScoreMG(MINOR_BEHIND_PAWN);
+  weights->minorBehindPawn.eg.value = ScoreEG(MINOR_BEHIND_PAWN);
 
-  weights->knightPostReachable.mg.value = scoreMG(KNIGHT_OUTPOST_REACHABLE);
-  weights->knightPostReachable.eg.value = scoreEG(KNIGHT_OUTPOST_REACHABLE);
+  weights->knightPostReachable.mg.value = ScoreMG(KNIGHT_OUTPOST_REACHABLE);
+  weights->knightPostReachable.eg.value = ScoreEG(KNIGHT_OUTPOST_REACHABLE);
 
-  weights->bishopPostReachable.mg.value = scoreMG(BISHOP_OUTPOST_REACHABLE);
-  weights->bishopPostReachable.eg.value = scoreEG(BISHOP_OUTPOST_REACHABLE);
+  weights->bishopPostReachable.mg.value = ScoreMG(BISHOP_OUTPOST_REACHABLE);
+  weights->bishopPostReachable.eg.value = ScoreEG(BISHOP_OUTPOST_REACHABLE);
 
-  weights->bishopTrapped.mg.value = scoreMG(BISHOP_TRAPPED);
-  weights->bishopTrapped.eg.value = scoreEG(BISHOP_TRAPPED);
+  weights->bishopTrapped.mg.value = ScoreMG(BISHOP_TRAPPED);
+  weights->bishopTrapped.eg.value = ScoreEG(BISHOP_TRAPPED);
 
-  weights->rookTrapped.mg.value = scoreMG(ROOK_TRAPPED);
-  weights->rookTrapped.eg.value = scoreEG(ROOK_TRAPPED);
+  weights->rookTrapped.mg.value = ScoreMG(ROOK_TRAPPED);
+  weights->rookTrapped.eg.value = ScoreEG(ROOK_TRAPPED);
 
-  weights->badBishopPawns.mg.value = scoreMG(BAD_BISHOP_PAWNS);
-  weights->badBishopPawns.eg.value = scoreEG(BAD_BISHOP_PAWNS);
+  weights->badBishopPawns.mg.value = ScoreMG(BAD_BISHOP_PAWNS);
+  weights->badBishopPawns.eg.value = ScoreEG(BAD_BISHOP_PAWNS);
 
-  weights->dragonBishop.mg.value = scoreMG(DRAGON_BISHOP);
-  weights->dragonBishop.eg.value = scoreEG(DRAGON_BISHOP);
+  weights->dragonBishop.mg.value = ScoreMG(DRAGON_BISHOP);
+  weights->dragonBishop.eg.value = ScoreEG(DRAGON_BISHOP);
 
-  weights->rookOpenFileOffset.mg.value = scoreMG(ROOK_OPEN_FILE_OFFSET);
-  weights->rookOpenFileOffset.eg.value = scoreEG(ROOK_OPEN_FILE_OFFSET);
+  weights->rookOpenFileOffset.mg.value = ScoreMG(ROOK_OPEN_FILE_OFFSET);
+  weights->rookOpenFileOffset.eg.value = ScoreEG(ROOK_OPEN_FILE_OFFSET);
 
-  weights->rookOpenFile.mg.value = scoreMG(ROOK_OPEN_FILE);
-  weights->rookOpenFile.eg.value = scoreEG(ROOK_OPEN_FILE);
+  weights->rookOpenFile.mg.value = ScoreMG(ROOK_OPEN_FILE);
+  weights->rookOpenFile.eg.value = ScoreEG(ROOK_OPEN_FILE);
 
-  weights->rookSemiOpen.mg.value = scoreMG(ROOK_SEMI_OPEN);
-  weights->rookSemiOpen.eg.value = scoreEG(ROOK_SEMI_OPEN);
+  weights->rookSemiOpen.mg.value = ScoreMG(ROOK_SEMI_OPEN);
+  weights->rookSemiOpen.eg.value = ScoreEG(ROOK_SEMI_OPEN);
 
-  weights->rookToOpen.mg.value = scoreMG(ROOK_TO_OPEN);
-  weights->rookToOpen.eg.value = scoreEG(ROOK_TO_OPEN);
+  weights->rookToOpen.mg.value = ScoreMG(ROOK_TO_OPEN);
+  weights->rookToOpen.eg.value = ScoreEG(ROOK_TO_OPEN);
 
-  weights->queenOppositeRook.mg.value = scoreMG(QUEEN_OPPOSITE_ROOK);
-  weights->queenOppositeRook.eg.value = scoreEG(QUEEN_OPPOSITE_ROOK);
+  weights->queenOppositeRook.mg.value = ScoreMG(QUEEN_OPPOSITE_ROOK);
+  weights->queenOppositeRook.eg.value = ScoreEG(QUEEN_OPPOSITE_ROOK);
 
-  weights->queenRookBattery.mg.value = scoreMG(QUEEN_ROOK_BATTERY);
-  weights->queenRookBattery.eg.value = scoreEG(QUEEN_ROOK_BATTERY);
+  weights->queenRookBattery.mg.value = ScoreMG(QUEEN_ROOK_BATTERY);
+  weights->queenRookBattery.eg.value = ScoreEG(QUEEN_ROOK_BATTERY);
 }
 
 void InitPawnBonusWeights(Weights* weights) {
-  weights->defendedPawns.mg.value = scoreMG(DEFENDED_PAWN);
-  weights->defendedPawns.eg.value = scoreEG(DEFENDED_PAWN);
+  weights->defendedPawns.mg.value = ScoreMG(DEFENDED_PAWN);
+  weights->defendedPawns.eg.value = ScoreEG(DEFENDED_PAWN);
 
-  weights->doubledPawns.mg.value = scoreMG(DOUBLED_PAWN);
-  weights->doubledPawns.eg.value = scoreEG(DOUBLED_PAWN);
+  weights->doubledPawns.mg.value = ScoreMG(DOUBLED_PAWN);
+  weights->doubledPawns.eg.value = ScoreEG(DOUBLED_PAWN);
 
   for (int f = 0; f < 4; f++) {
-    weights->isolatedPawns[f].mg.value = scoreMG(ISOLATED_PAWN[f]);
-    weights->isolatedPawns[f].eg.value = scoreEG(ISOLATED_PAWN[f]);
+    weights->isolatedPawns[f].mg.value = ScoreMG(ISOLATED_PAWN[f]);
+    weights->isolatedPawns[f].eg.value = ScoreEG(ISOLATED_PAWN[f]);
   }
 
-  weights->openIsolatedPawns.mg.value = scoreMG(OPEN_ISOLATED_PAWN);
-  weights->openIsolatedPawns.eg.value = scoreEG(OPEN_ISOLATED_PAWN);
+  weights->openIsolatedPawns.mg.value = ScoreMG(OPEN_ISOLATED_PAWN);
+  weights->openIsolatedPawns.eg.value = ScoreEG(OPEN_ISOLATED_PAWN);
 
-  weights->backwardsPawns.mg.value = scoreMG(BACKWARDS_PAWN);
-  weights->backwardsPawns.eg.value = scoreEG(BACKWARDS_PAWN);
+  weights->backwardsPawns.mg.value = ScoreMG(BACKWARDS_PAWN);
+  weights->backwardsPawns.eg.value = ScoreEG(BACKWARDS_PAWN);
 
   for (int r = 0; r < 8; r++) {
     for (int f = 0; f < 4; f++) {
-      weights->connectedPawn[f][r].mg.value = scoreMG(CONNECTED_PAWN[f][r]);
-      weights->connectedPawn[f][r].eg.value = scoreEG(CONNECTED_PAWN[f][r]);
+      weights->connectedPawn[f][r].mg.value = ScoreMG(CONNECTED_PAWN[f][r]);
+      weights->connectedPawn[f][r].eg.value = ScoreEG(CONNECTED_PAWN[f][r]);
     }
 
-    weights->candidatePasser[r].mg.value = scoreMG(CANDIDATE_PASSER[r]);
-    weights->candidatePasser[r].eg.value = scoreEG(CANDIDATE_PASSER[r]);
+    weights->candidatePasser[r].mg.value = ScoreMG(CANDIDATE_PASSER[r]);
+    weights->candidatePasser[r].eg.value = ScoreEG(CANDIDATE_PASSER[r]);
   }
 
-  weights->candidateEdgeDistance.mg.value = scoreMG(CANDIDATE_EDGE_DISTANCE);
-  weights->candidateEdgeDistance.eg.value = scoreEG(CANDIDATE_EDGE_DISTANCE);
+  weights->candidateEdgeDistance.mg.value = ScoreMG(CANDIDATE_EDGE_DISTANCE);
+  weights->candidateEdgeDistance.eg.value = ScoreEG(CANDIDATE_EDGE_DISTANCE);
 }
 
 void InitPasserBonusWeights(Weights* weights) {
   for (int r = 0; r < 8; r++) {
-    weights->passedPawn[r].mg.value = scoreMG(PASSED_PAWN[r]);
-    weights->passedPawn[r].eg.value = scoreEG(PASSED_PAWN[r]);
+    weights->passedPawn[r].mg.value = ScoreMG(PASSED_PAWN[r]);
+    weights->passedPawn[r].eg.value = ScoreEG(PASSED_PAWN[r]);
   }
 
-  weights->passedPawnEdgeDistance.mg.value = scoreMG(PASSED_PAWN_EDGE_DISTANCE);
-  weights->passedPawnEdgeDistance.eg.value = scoreEG(PASSED_PAWN_EDGE_DISTANCE);
+  weights->passedPawnEdgeDistance.mg.value = ScoreMG(PASSED_PAWN_EDGE_DISTANCE);
+  weights->passedPawnEdgeDistance.eg.value = ScoreEG(PASSED_PAWN_EDGE_DISTANCE);
 
-  weights->passedPawnKingProximity.mg.value = scoreMG(PASSED_PAWN_KING_PROXIMITY);
-  weights->passedPawnKingProximity.eg.value = scoreEG(PASSED_PAWN_KING_PROXIMITY);
+  weights->passedPawnKingProximity.mg.value = ScoreMG(PASSED_PAWN_KING_PROXIMITY);
+  weights->passedPawnKingProximity.eg.value = ScoreEG(PASSED_PAWN_KING_PROXIMITY);
 
   for (int r = 0; r < 5; r++) {
-    weights->passedPawnAdvance[r].mg.value = scoreMG(PASSED_PAWN_ADVANCE_DEFENDED[r]);
-    weights->passedPawnAdvance[r].eg.value = scoreEG(PASSED_PAWN_ADVANCE_DEFENDED[r]);
+    weights->passedPawnAdvance[r].mg.value = ScoreMG(PASSED_PAWN_ADVANCE_DEFENDED[r]);
+    weights->passedPawnAdvance[r].eg.value = ScoreEG(PASSED_PAWN_ADVANCE_DEFENDED[r]);
   }
 
-  weights->passedPawnEnemySliderBehind.mg.value = scoreMG(PASSED_PAWN_ENEMY_SLIDER_BEHIND);
-  weights->passedPawnEnemySliderBehind.eg.value = scoreEG(PASSED_PAWN_ENEMY_SLIDER_BEHIND);
+  weights->passedPawnEnemySliderBehind.mg.value = ScoreMG(PASSED_PAWN_ENEMY_SLIDER_BEHIND);
+  weights->passedPawnEnemySliderBehind.eg.value = ScoreEG(PASSED_PAWN_ENEMY_SLIDER_BEHIND);
 
-  weights->passedPawnSqRule.mg.value = scoreMG(PASSED_PAWN_SQ_RULE);
-  weights->passedPawnSqRule.eg.value = scoreEG(PASSED_PAWN_SQ_RULE);
+  weights->passedPawnSqRule.mg.value = ScoreMG(PASSED_PAWN_SQ_RULE);
+  weights->passedPawnSqRule.eg.value = ScoreEG(PASSED_PAWN_SQ_RULE);
 
-  weights->passedPawnUnsupported.mg.value = scoreMG(PASSED_PAWN_UNSUPPORTED);
-  weights->passedPawnUnsupported.eg.value = scoreEG(PASSED_PAWN_UNSUPPORTED);
+  weights->passedPawnUnsupported.mg.value = ScoreMG(PASSED_PAWN_UNSUPPORTED);
+  weights->passedPawnUnsupported.eg.value = ScoreEG(PASSED_PAWN_UNSUPPORTED);
 
-  weights->passedPawnOutsideVKnight.mg.value = scoreMG(PASSED_PAWN_OUTSIDE_V_KNIGHT);
-  weights->passedPawnOutsideVKnight.eg.value = scoreEG(PASSED_PAWN_OUTSIDE_V_KNIGHT);
+  weights->passedPawnOutsideVKnight.mg.value = ScoreMG(PASSED_PAWN_OUTSIDE_V_KNIGHT);
+  weights->passedPawnOutsideVKnight.eg.value = ScoreEG(PASSED_PAWN_OUTSIDE_V_KNIGHT);
 }
 
 void InitPawnShelterWeights(Weights* weights) {
   for (int f = 0; f < 4; f++) {
     for (int r = 0; r < 8; r++) {
-      weights->pawnShelter[f][r].mg.value = scoreMG(PAWN_SHELTER[f][r]);
-      weights->pawnShelter[f][r].eg.value = scoreEG(PAWN_SHELTER[f][r]);
+      weights->pawnShelter[f][r].mg.value = ScoreMG(PAWN_SHELTER[f][r]);
+      weights->pawnShelter[f][r].eg.value = ScoreEG(PAWN_SHELTER[f][r]);
 
-      weights->pawnStorm[f][r].mg.value = scoreMG(PAWN_STORM[f][r]);
-      weights->pawnStorm[f][r].eg.value = scoreEG(PAWN_STORM[f][r]);
+      weights->pawnStorm[f][r].mg.value = ScoreMG(PAWN_STORM[f][r]);
+      weights->pawnStorm[f][r].eg.value = ScoreEG(PAWN_STORM[f][r]);
     }
   }
 
   for (int r = 0; r < 8; r++) {
-    weights->blockedPawnStorm[r].mg.value = scoreMG(BLOCKED_PAWN_STORM[r]);
-    weights->blockedPawnStorm[r].eg.value = scoreEG(BLOCKED_PAWN_STORM[r]);
+    weights->blockedPawnStorm[r].mg.value = ScoreMG(BLOCKED_PAWN_STORM[r]);
+    weights->blockedPawnStorm[r].eg.value = ScoreEG(BLOCKED_PAWN_STORM[r]);
   }
 
-  weights->castlingRights.mg.value = scoreMG(CAN_CASTLE);
-  weights->castlingRights.eg.value = scoreEG(CAN_CASTLE);
+  weights->castlingRights.mg.value = ScoreMG(CAN_CASTLE);
+  weights->castlingRights.eg.value = ScoreEG(CAN_CASTLE);
 }
 
 void InitSpaceWeights(Weights* weights) {
@@ -1606,133 +1606,133 @@ void PrintWeights(Weights* weights, int epoch, double error) {
 
   fprintf(fp, "Epoch: %d, Error: %f\n", epoch, error);
 
-  fprintf(fp, "\nconst Score MATERIAL_VALUES[7] = {");
+  fprintf(fp, "\nconst TaperedScore MATERIAL_VALUES[7] = {");
   PrintWeightArray(fp, weights->pieces, 5, 0);
   fprintf(fp, " S(   0,   0), S(   0,   0) };\n");
 
-  fprintf(fp, "\nconst Score BISHOP_PAIR = ");
+  fprintf(fp, "\nconst TaperedScore BISHOP_PAIR = ");
   PrintWeight(fp, &weights->bishopPair);
 
-  fprintf(fp, "\nconst Score PAWN_PSQT[2][32] = {{\n");
+  fprintf(fp, "\nconst TaperedScore PAWN_PSQT[2][32] = {{\n");
   PrintWeightArray(fp, weights->psqt[PAWN][0], 32, 4);
   fprintf(fp, "},{\n");
   PrintWeightArray(fp, weights->psqt[PAWN][1], 32, 4);
   fprintf(fp, "}};\n");
 
-  fprintf(fp, "\nconst Score KNIGHT_PSQT[2][32] = {{\n");
+  fprintf(fp, "\nconst TaperedScore KNIGHT_PSQT[2][32] = {{\n");
   PrintWeightArray(fp, weights->psqt[KNIGHT][0], 32, 4);
   fprintf(fp, "},{\n");
   PrintWeightArray(fp, weights->psqt[KNIGHT][1], 32, 4);
   fprintf(fp, "}};\n");
 
-  fprintf(fp, "\nconst Score BISHOP_PSQT[2][32] = {{\n");
+  fprintf(fp, "\nconst TaperedScore BISHOP_PSQT[2][32] = {{\n");
   PrintWeightArray(fp, weights->psqt[BISHOP][0], 32, 4);
   fprintf(fp, "},{\n");
   PrintWeightArray(fp, weights->psqt[BISHOP][1], 32, 4);
   fprintf(fp, "}};\n");
 
-  fprintf(fp, "\nconst Score ROOK_PSQT[2][32] = {{\n");
+  fprintf(fp, "\nconst TaperedScore ROOK_PSQT[2][32] = {{\n");
   PrintWeightArray(fp, weights->psqt[ROOK][0], 32, 4);
   fprintf(fp, "},{\n");
   PrintWeightArray(fp, weights->psqt[ROOK][1], 32, 4);
   fprintf(fp, "}};\n");
 
-  fprintf(fp, "\nconst Score QUEEN_PSQT[2][32] = {{\n");
+  fprintf(fp, "\nconst TaperedScore QUEEN_PSQT[2][32] = {{\n");
   PrintWeightArray(fp, weights->psqt[QUEEN][0], 32, 4);
   fprintf(fp, "},{\n");
   PrintWeightArray(fp, weights->psqt[QUEEN][1], 32, 4);
   fprintf(fp, "}};\n");
 
-  fprintf(fp, "\nconst Score KING_PSQT[2][32] = {{\n");
+  fprintf(fp, "\nconst TaperedScore KING_PSQT[2][32] = {{\n");
   PrintWeightArray(fp, weights->psqt[KING][0], 32, 4);
   fprintf(fp, "},{\n");
   PrintWeightArray(fp, weights->psqt[KING][1], 32, 4);
   fprintf(fp, "}};\n");
 
-  fprintf(fp, "\nconst Score KNIGHT_POST_PSQT[12] = {\n");
+  fprintf(fp, "\nconst TaperedScore KNIGHT_POST_PSQT[12] = {\n");
   PrintWeightArray(fp, weights->knightPostPsqt, 12, 4);
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score BISHOP_POST_PSQT[12] = {\n");
+  fprintf(fp, "\nconst TaperedScore BISHOP_POST_PSQT[12] = {\n");
   PrintWeightArray(fp, weights->bishopPostPsqt, 12, 4);
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score KNIGHT_MOBILITIES[9] = {\n");
+  fprintf(fp, "\nconst TaperedScore KNIGHT_MOBILITIES[9] = {\n");
   PrintWeightArray(fp, weights->knightMobilities, 9, 4);
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score BISHOP_MOBILITIES[14] = {\n");
+  fprintf(fp, "\nconst TaperedScore BISHOP_MOBILITIES[14] = {\n");
   PrintWeightArray(fp, weights->bishopMobilities, 14, 4);
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score ROOK_MOBILITIES[15] = {\n");
+  fprintf(fp, "\nconst TaperedScore ROOK_MOBILITIES[15] = {\n");
   PrintWeightArray(fp, weights->rookMobilities, 15, 4);
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score QUEEN_MOBILITIES[28] = {\n");
+  fprintf(fp, "\nconst TaperedScore QUEEN_MOBILITIES[28] = {\n");
   PrintWeightArray(fp, weights->queenMobilities, 28, 4);
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score KING_MOBILITIES[9] = {\n");
+  fprintf(fp, "\nconst TaperedScore KING_MOBILITIES[9] = {\n");
   PrintWeightArray(fp, weights->kingMobilities, 9, 3);
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score MINOR_BEHIND_PAWN = ");
+  fprintf(fp, "\nconst TaperedScore MINOR_BEHIND_PAWN = ");
   PrintWeight(fp, &weights->minorBehindPawn);
 
-  fprintf(fp, "\nconst Score KNIGHT_OUTPOST_REACHABLE = ");
+  fprintf(fp, "\nconst TaperedScore KNIGHT_OUTPOST_REACHABLE = ");
   PrintWeight(fp, &weights->knightPostReachable);
 
-  fprintf(fp, "\nconst Score BISHOP_OUTPOST_REACHABLE = ");
+  fprintf(fp, "\nconst TaperedScore BISHOP_OUTPOST_REACHABLE = ");
   PrintWeight(fp, &weights->bishopPostReachable);
 
-  fprintf(fp, "\nconst Score BISHOP_TRAPPED = ");
+  fprintf(fp, "\nconst TaperedScore BISHOP_TRAPPED = ");
   PrintWeight(fp, &weights->bishopTrapped);
 
-  fprintf(fp, "\nconst Score ROOK_TRAPPED = ");
+  fprintf(fp, "\nconst TaperedScore ROOK_TRAPPED = ");
   PrintWeight(fp, &weights->rookTrapped);
 
-  fprintf(fp, "\nconst Score BAD_BISHOP_PAWNS = ");
+  fprintf(fp, "\nconst TaperedScore BAD_BISHOP_PAWNS = ");
   PrintWeight(fp, &weights->badBishopPawns);
 
-  fprintf(fp, "\nconst Score DRAGON_BISHOP = ");
+  fprintf(fp, "\nconst TaperedScore DRAGON_BISHOP = ");
   PrintWeight(fp, &weights->dragonBishop);
 
-  fprintf(fp, "\nconst Score ROOK_OPEN_FILE_OFFSET = ");
+  fprintf(fp, "\nconst TaperedScore ROOK_OPEN_FILE_OFFSET = ");
   PrintWeight(fp, &weights->rookOpenFileOffset);
 
-  fprintf(fp, "\nconst Score ROOK_OPEN_FILE = ");
+  fprintf(fp, "\nconst TaperedScore ROOK_OPEN_FILE = ");
   PrintWeight(fp, &weights->rookOpenFile);
 
-  fprintf(fp, "\nconst Score ROOK_SEMI_OPEN = ");
+  fprintf(fp, "\nconst TaperedScore ROOK_SEMI_OPEN = ");
   PrintWeight(fp, &weights->rookSemiOpen);
 
-  fprintf(fp, "\nconst Score ROOK_TO_OPEN = ");
+  fprintf(fp, "\nconst TaperedScore ROOK_TO_OPEN = ");
   PrintWeight(fp, &weights->rookToOpen);
 
-  fprintf(fp, "\nconst Score QUEEN_OPPOSITE_ROOK = ");
+  fprintf(fp, "\nconst TaperedScore QUEEN_OPPOSITE_ROOK = ");
   PrintWeight(fp, &weights->queenOppositeRook);
 
-  fprintf(fp, "\nconst Score QUEEN_ROOK_BATTERY = ");
+  fprintf(fp, "\nconst TaperedScore QUEEN_ROOK_BATTERY = ");
   PrintWeight(fp, &weights->queenRookBattery);
 
-  fprintf(fp, "\nconst Score DEFENDED_PAWN = ");
+  fprintf(fp, "\nconst TaperedScore DEFENDED_PAWN = ");
   PrintWeight(fp, &weights->defendedPawns);
 
-  fprintf(fp, "\nconst Score DOUBLED_PAWN = ");
+  fprintf(fp, "\nconst TaperedScore DOUBLED_PAWN = ");
   PrintWeight(fp, &weights->doubledPawns);
 
-  fprintf(fp, "\nconst Score ISOLATED_PAWN[4] = {\n");
+  fprintf(fp, "\nconst TaperedScore ISOLATED_PAWN[4] = {\n");
   PrintWeightArray(fp, weights->isolatedPawns, 4, 4);
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score OPEN_ISOLATED_PAWN = ");
+  fprintf(fp, "\nconst TaperedScore OPEN_ISOLATED_PAWN = ");
   PrintWeight(fp, &weights->openIsolatedPawns);
 
-  fprintf(fp, "\nconst Score BACKWARDS_PAWN = ");
+  fprintf(fp, "\nconst TaperedScore BACKWARDS_PAWN = ");
   PrintWeight(fp, &weights->backwardsPawns);
 
-  fprintf(fp, "\nconst Score CONNECTED_PAWN[4][8] = {\n");
+  fprintf(fp, "\nconst TaperedScore CONNECTED_PAWN[4][8] = {\n");
   fprintf(fp, " {");
   PrintWeightArray(fp, weights->connectedPawn[0], 8, 0);
   fprintf(fp, "},\n {");
@@ -1744,78 +1744,78 @@ void PrintWeights(Weights* weights, int epoch, double error) {
   fprintf(fp, "},\n");
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score CANDIDATE_PASSER[8] = {\n");
+  fprintf(fp, "\nconst TaperedScore CANDIDATE_PASSER[8] = {\n");
   PrintWeightArray(fp, weights->candidatePasser, 8, 4);
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score CANDIDATE_EDGE_DISTANCE = ");
+  fprintf(fp, "\nconst TaperedScore CANDIDATE_EDGE_DISTANCE = ");
   PrintWeight(fp, &weights->candidateEdgeDistance);
 
-  fprintf(fp, "\nconst Score PASSED_PAWN[8] = {\n");
+  fprintf(fp, "\nconst TaperedScore PASSED_PAWN[8] = {\n");
   PrintWeightArray(fp, weights->passedPawn, 8, 4);
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score PASSED_PAWN_EDGE_DISTANCE = ");
+  fprintf(fp, "\nconst TaperedScore PASSED_PAWN_EDGE_DISTANCE = ");
   PrintWeight(fp, &weights->passedPawnEdgeDistance);
 
-  fprintf(fp, "\nconst Score PASSED_PAWN_KING_PROXIMITY = ");
+  fprintf(fp, "\nconst TaperedScore PASSED_PAWN_KING_PROXIMITY = ");
   PrintWeight(fp, &weights->passedPawnKingProximity);
 
-  fprintf(fp, "\nconst Score PASSED_PAWN_ADVANCE_DEFENDED[5] = {\n");
+  fprintf(fp, "\nconst TaperedScore PASSED_PAWN_ADVANCE_DEFENDED[5] = {\n");
   PrintWeightArray(fp, weights->passedPawnAdvance, 5, 5);
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score PASSED_PAWN_ENEMY_SLIDER_BEHIND = ");
+  fprintf(fp, "\nconst TaperedScore PASSED_PAWN_ENEMY_SLIDER_BEHIND = ");
   PrintWeight(fp, &weights->passedPawnEnemySliderBehind);
 
-  fprintf(fp, "\nconst Score PASSED_PAWN_SQ_RULE = ");
+  fprintf(fp, "\nconst TaperedScore PASSED_PAWN_SQ_RULE = ");
   PrintWeight(fp, &weights->passedPawnSqRule);
 
-  fprintf(fp, "\nconst Score PASSED_PAWN_UNSUPPORTED = ");
+  fprintf(fp, "\nconst TaperedScore PASSED_PAWN_UNSUPPORTED = ");
   PrintWeight(fp, &weights->passedPawnUnsupported);
 
-  fprintf(fp, "\nconst Score PASSED_PAWN_OUTSIDE_V_KNIGHT = ");
+  fprintf(fp, "\nconst TaperedScore PASSED_PAWN_OUTSIDE_V_KNIGHT = ");
   PrintWeight(fp, &weights->passedPawnOutsideVKnight);
 
-  fprintf(fp, "\nconst Score KNIGHT_THREATS[6] = {");
+  fprintf(fp, "\nconst TaperedScore KNIGHT_THREATS[6] = {");
   PrintWeightArray(fp, weights->knightThreats, 6, 0);
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score BISHOP_THREATS[6] = {");
+  fprintf(fp, "\nconst TaperedScore BISHOP_THREATS[6] = {");
   PrintWeightArray(fp, weights->bishopThreats, 6, 0);
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score ROOK_THREATS[6] = {");
+  fprintf(fp, "\nconst TaperedScore ROOK_THREATS[6] = {");
   PrintWeightArray(fp, weights->rookThreats, 6, 0);
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score KING_THREAT = ");
+  fprintf(fp, "\nconst TaperedScore KING_THREAT = ");
   PrintWeight(fp, &weights->kingThreat);
 
-  fprintf(fp, "\nconst Score PAWN_THREAT = ");
+  fprintf(fp, "\nconst TaperedScore PAWN_THREAT = ");
   PrintWeight(fp, &weights->pawnThreat);
 
-  fprintf(fp, "\nconst Score PAWN_PUSH_THREAT = ");
+  fprintf(fp, "\nconst TaperedScore PAWN_PUSH_THREAT = ");
   PrintWeight(fp, &weights->pawnPushThreat);
 
-  fprintf(fp, "\nconst Score PAWN_PUSH_THREAT_PINNED = ");
+  fprintf(fp, "\nconst TaperedScore PAWN_PUSH_THREAT_PINNED = ");
   PrintWeight(fp, &weights->pawnPushThreatPinned);
 
-  fprintf(fp, "\nconst Score HANGING_THREAT = ");
+  fprintf(fp, "\nconst TaperedScore HANGING_THREAT = ");
   PrintWeight(fp, &weights->hangingThreat);
 
-  fprintf(fp, "\nconst Score KNIGHT_CHECK_QUEEN = ");
+  fprintf(fp, "\nconst TaperedScore KNIGHT_CHECK_QUEEN = ");
   PrintWeight(fp, &weights->knightCheckQueen);
 
-  fprintf(fp, "\nconst Score BISHOP_CHECK_QUEEN = ");
+  fprintf(fp, "\nconst TaperedScore BISHOP_CHECK_QUEEN = ");
   PrintWeight(fp, &weights->bishopCheckQueen);
 
-  fprintf(fp, "\nconst Score ROOK_CHECK_QUEEN = ");
+  fprintf(fp, "\nconst TaperedScore ROOK_CHECK_QUEEN = ");
   PrintWeight(fp, &weights->rookCheckQueen);
 
   fprintf(fp, "\nconst Score SPACE = %d;\n", (int) round(weights->space.mg.value));
 
-  fprintf(fp, "\nconst Score IMBALANCE[5][5] = {\n");
+  fprintf(fp, "\nconst TaperedScore IMBALANCE[5][5] = {\n");
   fprintf(fp, " {");
   PrintWeightArray(fp, weights->imbalance[0], 1, 0);
   fprintf(fp, "},\n {");
@@ -1829,7 +1829,7 @@ void PrintWeights(Weights* weights, int epoch, double error) {
   fprintf(fp, "},\n");
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score PAWN_SHELTER[4][8] = {\n");
+  fprintf(fp, "\nconst TaperedScore PAWN_SHELTER[4][8] = {\n");
   fprintf(fp, " {");
   PrintWeightArray(fp, weights->pawnShelter[0], 8, 0);
   fprintf(fp, "},\n {");
@@ -1841,7 +1841,7 @@ void PrintWeights(Weights* weights, int epoch, double error) {
   fprintf(fp, "},\n");
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score PAWN_STORM[4][8] = {\n");
+  fprintf(fp, "\nconst TaperedScore PAWN_STORM[4][8] = {\n");
   fprintf(fp, " {");
   PrintWeightArray(fp, weights->pawnStorm[0], 8, 0);
   fprintf(fp, "},\n {");
@@ -1853,11 +1853,11 @@ void PrintWeights(Weights* weights, int epoch, double error) {
   fprintf(fp, "},\n");
   fprintf(fp, "};\n");
 
-  fprintf(fp, "\nconst Score BLOCKED_PAWN_STORM[8] = {\n");
+  fprintf(fp, "\nconst TaperedScore BLOCKED_PAWN_STORM[8] = {\n");
   PrintWeightArray(fp, weights->blockedPawnStorm, 8, 0);
   fprintf(fp, "\n};\n");
 
-  fprintf(fp, "\nconst Score CAN_CASTLE = ");
+  fprintf(fp, "\nconst TaperedScore CAN_CASTLE = ");
   PrintWeight(fp, &weights->castlingRights);
 
   fprintf(fp, "\nconst Score COMPLEXITY_PAWNS = %d;\n", (int) round(weights->complexPawns.mg.value));

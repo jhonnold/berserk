@@ -36,14 +36,14 @@ inline PawnHashEntry* TTPawnProbe(uint64_t hash, ThreadData* thread) {
   return entry->hash == hash ? entry : NULL;
 }
 
-inline void TTPawnPut(uint64_t hash, Score s, BitBoard passedPawns, ThreadData* thread) {
+inline void TTPawnPut(uint64_t hash, TaperedScore s, BitBoard passedPawns, ThreadData* thread) {
   PawnHashEntry* entry = &thread->pawnHashTable[(hash & PAWN_TABLE_MASK)];
   *entry               = (PawnHashEntry) {.hash = hash, .s = s, .passedPawns = passedPawns};
 }
 
 // Standard pawn and passer evaluation
-Score PawnEval(Board* board, EvalData* data, int side) {
-  Score s = 0;
+TaperedScore PawnEval(Board* board, EvalData* data, int side) {
+  TaperedScore s = 0;
 
   int xside      = side ^ 1;
   BitBoard pawns = PieceBB(board, PAWN, side);
@@ -127,9 +127,9 @@ Score PawnEval(Board* board, EvalData* data, int side) {
   return s;
 }
 
-Score PasserEval(Board* board, EvalData* data, int side) {
-  Score s   = 0;
-  int xside = side ^ 1;
+TaperedScore PasserEval(Board* board, EvalData* data, int side) {
+  TaperedScore s = 0;
+  int xside      = side ^ 1;
 
   BitBoard passers = data->passedPawns & PieceBB(board, PAWN, side);
 

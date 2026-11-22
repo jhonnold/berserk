@@ -21,7 +21,7 @@
 #include "types.h"
 
 typedef struct {
-  Score s;
+  TaperedScore s;
   uint64_t hash;
   BitBoard passedPawns;
 } PawnHashEntry;
@@ -35,9 +35,9 @@ typedef struct {
 #endif
 
 PawnHashEntry* TTPawnProbe(uint64_t hash, ThreadData* thread);
-void TTPawnPut(uint64_t hash, Score s, BitBoard passedPawns, ThreadData* thread);
+void TTPawnPut(uint64_t hash, TaperedScore s, BitBoard passedPawns, ThreadData* thread);
 
-Score PawnEval(Board* board, EvalData* data, int side);
-Score PasserEval(Board* board, EvalData* data, int side);
+TaperedScore PawnEval(Board* board, EvalData* data, int side);
+TaperedScore PasserEval(Board* board, EvalData* data, int side);
 
 #endif

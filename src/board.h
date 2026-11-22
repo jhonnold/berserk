@@ -28,7 +28,7 @@ typedef struct {
   Key zobrist;
   Key pawnZobrist;
   Key nonPawnZobrist[2];
-  int mat;
+  TaperedScore mat;
   BitBoard checkers;
   BitBoard pinned;
   BitBoard threatened;
@@ -48,7 +48,7 @@ struct Board {
   Key pawnZobrist;       // pawn zobrist hash of the position (pawns + stm)
   Key nonPawnZobrist[2]; // per color non-pawn zobrist hash (pieces + stm)
 
-  int mat; // incremental material + PSQT, packed mg/eg, from the stm's view
+  TaperedScore mat; // incremental material + PSQT from the stm's view
 
   BitBoard checkers; // checking piece squares
   BitBoard pinned;   // pinned pieces

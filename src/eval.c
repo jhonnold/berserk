@@ -132,8 +132,8 @@ static void InitEvalData(EvalData* data, Board* board) {
 }
 
 // Material + PSQT value
-inline Score MaterialValue(Board* board, const int side) {
-  Score s = S(0, 0);
+inline TaperedScore MaterialValue(Board* board, const int side) {
+  TaperedScore s = S(0, 0);
 
   const int xside = side ^ 1;
 
@@ -151,7 +151,7 @@ inline Score MaterialValue(Board* board, const int side) {
       s += PSQT[pc][eks == (File(sq) > 3)][sq];
 
       if (T)
-        C.psqt[TypeOf(pc)][eks == (File(sq) > 3)][psqtIdx(side == WHITE ? sq : MIRROR[sq])] += cs[side];
+        C.psqt[TypeOf(pc)][eks == (File(sq) > 3)][PsqtIdx(side == WHITE ? sq : MIRROR[sq])] += cs[side];
 
       pieces &= pieces - 1;
     }
@@ -160,8 +160,8 @@ inline Score MaterialValue(Board* board, const int side) {
   return s;
 }
 
-INLINE Score PieceEval(Board* board, EvalData* data, const int piece) {
-  Score s = S(0, 0);
+INLINE TaperedScore PieceEval(Board* board, EvalData* data, const int piece) {
+  TaperedScore s = S(0, 0);
 
   const int side               = piece & 1;
   const int xside              = side ^ 1;
@@ -253,7 +253,7 @@ INLINE Score PieceEval(Board* board, EvalData* data, const int piece) {
         s += KNIGHT_POSTS[side][sq];
 
         if (T)
-          C.knightPostPsqt[psqtIdx(side == WHITE ? sq : MIRROR[sq]) - 8] += cs[side];
+          C.knightPostPsqt[PsqtIdx(side == WHITE ? sq : MIRROR[sq]) - 8] += cs[side];
       } else if (movement & outposts) {
         s += KNIGHT_OUTPOST_REACHABLE;
 
@@ -283,7 +283,7 @@ INLINE Score PieceEval(Board* board, EvalData* data, const int piece) {
         s += BISHOP_POSTS[side][sq];
 
         if (T)
-          C.bishopPostPsqt[psqtIdx(side == WHITE ? sq : MIRROR[sq]) - 8] += cs[side];
+          C.bishopPostPsqt[PsqtIdx(side == WHITE ? sq : MIRROR[sq]) - 8] += cs[side];
       } else if (movement & outposts) {
         s += BISHOP_OUTPOST_REACHABLE;
 
@@ -395,8 +395,8 @@ INLINE Score PieceEval(Board* board, EvalData* data, const int piece) {
 }
 
 // Threats bonus (piece attacks piece)
-INLINE Score Threats(Board* board, EvalData* data, const int side) {
-  Score s = S(0, 0);
+INLINE TaperedScore Threats(Board* board, EvalData* data, const int side) {
+  TaperedScore s = S(0, 0);
 
   const int xside = side ^ 1;
 
@@ -497,9 +497,9 @@ INLINE Score Threats(Board* board, EvalData* data, const int side) {
   return s;
 }
 
-INLINE Score KingSafety(Board* board, EvalData* data, const int side) {
-  Score s       = S(0, 0);
-  Score shelter = S(0, 0);
+INLINE TaperedScore KingSafety(Board* board, EvalData* data, const int side) {
+  TaperedScore s       = S(0, 0);
+  TaperedScore shelter = S(0, 0);
 
   const int xside = side ^ 1;
 
@@ -589,10 +589,10 @@ INLINE Score KingSafety(Board* board, EvalData* data, const int side) {
 }
 
 // Space evaluation
-INLINE Score SpaceEval(Board* board, EvalData* data, const int side) {
+INLINE TaperedScore SpaceEval(Board* board, EvalData* data, const int side) {
   static const BitBoard CENTER_FILES = (C_FILE | D_FILE | E_FILE | F_FILE) & ~(RANK_1 | RANK_8);
 
-  Score s         = S(0, 0);
+  TaperedScore s  = S(0, 0);
   const int xside = side ^ 1;
 
   BitBoard space = side == WHITE ? ShiftS(PieceBB(board, PAWN, side)) : ShiftN(PieceBB(board, PAWN, side));
@@ -613,8 +613,8 @@ INLINE Score SpaceEval(Board* board, EvalData* data, const int side) {
   return s;
 }
 
-INLINE Score Imbalance(Board* board, const int side) {
-  Score s         = S(0, 0);
+INLINE TaperedScore Imbalance(Board* board, const int side) {
+  TaperedScore s  = S(0, 0);
   const int xside = side ^ 1;
 
   for (int i = KNIGHT; i < KING; i++) {
@@ -629,7 +629,7 @@ INLINE Score Imbalance(Board* board, const int side) {
   return s;
 }
 
-INLINE Score Complexity(Board* board, Score eg) {
+INLINE TaperedScore Complexity(Board* board, Score eg) {
   int sign = (eg > 0) - (eg < 0);
   if (!sign)
     return S(0, 0);
@@ -677,7 +677,7 @@ Score Evaluate(Board* board, ThreadData* thread) {
   EvalData data;
   InitEvalData(&data, board);
 
-  Score s;
+  TaperedScore s;
   if (!T) {
     s = board->stm == WHITE ? board->mat : -board->mat;
   } else {
@@ -690,7 +690,7 @@ Score Evaluate(Board* board, ThreadData* thread) {
       s += pawnEntry->s;
       data.passedPawns = pawnEntry->passedPawns;
     } else {
-      Score pawnS = PawnEval(board, &data, WHITE) - PawnEval(board, &data, BLACK);
+      TaperedScore pawnS = PawnEval(board, &data, WHITE) - PawnEval(board, &data, BLACK);
       TTPawnPut(board->pawnZobrist, pawnS, data.passedPawns, thread);
       s += pawnS;
     }
@@ -700,7 +700,7 @@ Score Evaluate(Board* board, ThreadData* thread) {
 
   s += Imbalance(board, WHITE) - Imbalance(board, BLACK);
 
-  if (T || abs(scoreMG(s) + scoreEG(s)) / 2 < 1024) {
+  if (T || abs(ScoreMG(s) + ScoreEG(s)) / 2 < 1024) {
     s += PieceEval(board, &data, WHITE_KNIGHT) - PieceEval(board, &data, BLACK_KNIGHT);
     s += PieceEval(board, &data, WHITE_BISHOP) - PieceEval(board, &data, BLACK_BISHOP);
     s += PieceEval(board, &data, WHITE_ROOK) - PieceEval(board, &data, BLACK_ROOK);
@@ -714,12 +714,12 @@ Score Evaluate(Board* board, ThreadData* thread) {
   }
 
   // contempt
-  s += makeScore(board->phase * thread->contempt[board->stm] / 64, board->phase * thread->contempt[board->stm] / 64);
-  s += Complexity(board, scoreEG(s));
+  s += S(board->phase * thread->contempt[board->stm] / 64, board->phase * thread->contempt[board->stm] / 64);
+  s += Complexity(board, ScoreEG(s));
 
   // taper
   int phase = GetPhase(board);
-  Score res = (phase * scoreMG(s) + (128 - phase) * scoreEG(s)) / 128;
+  Score res = (phase * ScoreMG(s) + (128 - phase) * ScoreEG(s)) / 128;
 
   if (T)
     C.ss = res >= 0 ? WHITE : BLACK;
