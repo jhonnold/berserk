@@ -22,7 +22,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "nn/accumulator.h"
 #include "search.h"
 #include "transposition.h"
 #include "types.h"
@@ -102,19 +101,6 @@ static void* ThreadInit(void* arg) {
   ThreadData* thread = calloc(1, sizeof(ThreadData));
   thread->idx        = i;
 
-#if defined(__linux__)
-  const size_t alignment = MEGABYTE * 2;
-#else
-  const size_t alignment = 4096;
-#endif
-
-  // Alloc all the necessary accumulators
-  thread->accumulators       = (Accumulator*) AlignedMalloc(sizeof(Accumulator) * (MAX_SEARCH_PLY + 1), alignment);
-  thread->board.accumulators = thread->accumulators;
-  thread->board.refreshTable =
-    (AccumulatorKingState*) AlignedMalloc(sizeof(AccumulatorKingState) * 2 * 2 * N_KING_BUCKETS, alignment);
-  ResetRefreshTable(thread->board.refreshTable);
-
   pthread_mutex_init(&thread->mutex, NULL);
   pthread_cond_init(&thread->sleep, NULL);
 
@@ -161,9 +147,6 @@ static void ThreadDestroy(ThreadData* thread) {
   pthread_join(thread->nativeThread, NULL);
   pthread_cond_destroy(&thread->sleep);
   pthread_mutex_destroy(&thread->mutex);
-
-  AlignedFree(thread->accumulators);
-  AlignedFree(thread->board.refreshTable);
 
   free(thread);
 }
@@ -212,11 +195,6 @@ void ThreadsClearTT(void) {
 
 void ThreadsClearSearch(void) {
   ThreadsRun(THREAD_SEARCH_CLEAR);
-}
-
-void ThreadsResetRefreshTables(void) {
-  for (int i = 0; i < Threads.count; i++)
-    ResetRefreshTable(Threads.threads[i]->board.refreshTable);
 }
 
 // sum node counts

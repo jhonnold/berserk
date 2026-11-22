@@ -27,9 +27,9 @@
 #include "eval.h"
 #include "move.h"
 #include "movegen.h"
-#include "nn/threats.h"
 #include "options.h"
 #include "types.h"
+#include "weights.h"
 #include "zobrist.h"
 
 // MakeMove and UndoMove copy Board's leading fields to and from a BoardHistory
@@ -42,6 +42,7 @@ SAME_OFFSET(nullply, nullply);
 SAME_OFFSET(zobrist, zobrist);
 SAME_OFFSET(pawnZobrist, pawnZobrist);
 SAME_OFFSET(nonPawnZobrist, nonPawnZobrist);
+SAME_OFFSET(mat, mat);
 SAME_OFFSET(checkers, checkers);
 SAME_OFFSET(pinned, pinned);
 SAME_OFFSET(threatened, threatened);
@@ -62,6 +63,7 @@ static void ClearBoard(Board* board) {
   board->zobrist               = 0ULL;
   board->pawnZobrist           = 0ULL;
   board->nonPawnZobrist[WHITE] = board->nonPawnZobrist[BLACK] = 0ULL;
+  board->mat                                                  = 0;
 
   board->stm  = WHITE;
   board->xstm = BLACK;
@@ -241,6 +243,7 @@ void ParseFen(const char* fen, Board* board) {
   board->pawnZobrist           = PawnZobrist(board);
   board->nonPawnZobrist[WHITE] = NonPawnZobrist(board, WHITE);
   board->nonPawnZobrist[BLACK] = NonPawnZobrist(board, BLACK);
+  board->mat                   = MaterialValue(board, board->stm) - MaterialValue(board, board->xstm);
 }
 
 void BoardToFen(char* fen, Board* board) {
@@ -339,11 +342,12 @@ INLINE void SwapPiece(Board* board, Piece old, Piece new, Square s) {
   board->squares[s] = new;
 }
 
-void MakeMove(Move move, Board* board) {
-  MakeMoveUpdate(move, board, 1);
+// PSQT has a table for each half of the board the enemy king is on
+INLINE int SameSideKing(Square king, Square sq) {
+  return (File(king) > 3) == (File(sq) > 3);
 }
 
-void MakeMoveUpdate(Move move, Board* board, Bool update) {
+void MakeMove(Move move, Board* board) {
   Square from    = From(move);
   Square to      = To(move);
   Piece piece    = Moving(move);
@@ -353,15 +357,11 @@ void MakeMoveUpdate(Move move, Board* board, Bool update) {
   memcpy(&board->history[board->histPly], board, offsetof(Board, stm));
   board->history[board->histPly].capture = captured;
 
-  // without an update the threats are still found, so perft runs search's board code
-  uint32_t scratch[MAX_DIRTY_THREATS];
-  DirtyThreatList list = {update ? board->accumulators->dirty : scratch, 0};
-  const Color stm      = piece & 1;
+  const Color stm = piece & 1;
 
-  if (update) {
-    board->accumulators->pawns[0][WHITE] = PieceBB(board, PAWN, WHITE);
-    board->accumulators->pawns[0][BLACK] = PieceBB(board, PAWN, BLACK);
-  }
+  // king moves rebuild mat below, so these only matter for the other pieces
+  const Square ourKing   = LSB(PieceBB(board, KING, stm));
+  const Square enemyKing = LSB(PieceBB(board, KING, stm ^ 1));
 
   board->fmr++;
   board->nullply++;
@@ -372,39 +372,35 @@ void MakeMoveUpdate(Move move, Board* board, Bool update) {
   else
     board->nonPawnZobrist[stm] ^= ZOBRIST_PIECES[piece][from] ^ ZOBRIST_PIECES[piece][to];
 
-  // each piece leaves before the next arrives, so lines through its square are open
+  // each piece leaves before the next arrives, so a 960 king can land on its rook's square
   if (IsCas(move)) {
     const Square rookFrom = board->cr[CASTLING_ROOK[to]];
     const Square rookTo   = CASTLE_ROOK_DEST[to];
     const Piece rook      = MakePiece(ROOK, stm);
 
-    PieceThreats(board, &list, piece, from, SUB);
     RemovePiece(board, piece, from);
-    PieceThreats(board, &list, rook, rookFrom, SUB);
     RemovePiece(board, rook, rookFrom);
     AddPiece(board, piece, to);
-    PieceThreats(board, &list, piece, to, ADD);
     AddPiece(board, rook, rookTo);
-    PieceThreats(board, &list, rook, rookTo, ADD);
 
     board->zobrist ^= ZOBRIST_PIECES[rook][rookFrom] ^ ZOBRIST_PIECES[rook][rookTo];
     board->nonPawnZobrist[stm] ^= ZOBRIST_PIECES[rook][rookFrom] ^ ZOBRIST_PIECES[rook][rookTo];
   } else {
     const Piece placed = IsPromo(move) ? PromoPiece(move, stm) : piece;
 
-    PieceThreats(board, &list, piece, from, SUB);
+    board->mat += PSQT[placed][SameSideKing(enemyKing, to)][to] - PSQT[piece][SameSideKing(enemyKing, from)][from];
+
     RemovePiece(board, piece, from);
 
     if (IsCap(move)) {
       const Square capSq = IsEP(move) ? to - PawnDir(stm) : to;
 
+      board->mat += PSQT[captured][SameSideKing(ourKing, capSq)][capSq];
+
       if (IsEP(move)) {
-        PieceThreats(board, &list, captured, capSq, SUB);
         RemovePiece(board, captured, capSq);
         AddPiece(board, placed, to);
-        PieceThreats(board, &list, placed, to, ADD);
       } else {
-        SwapThreats(board, &list, captured, placed, to);
         SwapPiece(board, captured, placed, to);
       }
 
@@ -419,7 +415,6 @@ void MakeMoveUpdate(Move move, Board* board, Bool update) {
       board->fmr = 0;
     } else {
       AddPiece(board, placed, to);
-      PieceThreats(board, &list, placed, to, ADD);
     }
   }
 
@@ -455,6 +450,12 @@ void MakeMoveUpdate(Move move, Board* board, Bool update) {
     board->fmr = 0;
   }
 
+  // a king move changes which PSQT table every enemy piece reads, so rebuild
+  if (TypeOf(piece) == KING)
+    board->mat = MaterialValue(board, stm) - MaterialValue(board, stm ^ 1);
+
+  board->mat = -board->mat;
+
   board->histPly++;
   board->moveNo += (board->stm == BLACK);
   board->xstm = board->stm;
@@ -468,26 +469,9 @@ void MakeMoveUpdate(Move move, Board* board, Bool update) {
   // this is because the new stm to move will be the one in check
   SetSpecialPieces(board);
   SetThreats(board);
-
-  if (update) {
-    board->accumulators->move            = move;
-    board->accumulators->captured        = captured;
-    board->accumulators->nDirty          = list.n;
-    board->accumulators->pawns[1][WHITE] = PieceBB(board, PAWN, WHITE);
-    board->accumulators->pawns[1][BLACK] = PieceBB(board, PAWN, BLACK);
-
-    board->accumulators++;
-    board->accumulators->correct[WHITE] = board->accumulators->correct[BLACK] = 0;
-  }
 }
 
 void UndoMove(Move move, Board* board) {
-  UndoMoveUpdate(move, board, 1);
-}
-
-// update must match the MakeMoveUpdate call being undone: without one the
-// accumulator stack was never advanced, so it must not be stepped back
-void UndoMoveUpdate(Move move, Board* board, Bool update) {
   Square from = From(move);
   Square to   = To(move);
   Piece piece = Moving(move);
@@ -496,8 +480,6 @@ void UndoMoveUpdate(Move move, Board* board, Bool update) {
   board->xstm ^= 1;
   board->histPly--;
   board->moveNo -= (board->stm == BLACK);
-  if (update)
-    board->accumulators--;
 
   // reload historical values
   memcpy(board, &board->history[board->histPly], offsetof(Board, stm));
@@ -554,6 +536,8 @@ void MakeNullMove(Board* board) {
   if (board->epSquare)
     board->zobrist ^= ZOBRIST_EP_KEYS[board->epSquare];
   board->epSquare = 0;
+
+  board->mat = -board->mat;
 
   board->zobrist ^= ZOBRIST_SIDE_KEY;
   board->pawnZobrist ^= ZOBRIST_SIDE_KEY;

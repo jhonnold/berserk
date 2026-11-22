@@ -28,6 +28,7 @@ typedef struct {
   Key zobrist;
   Key pawnZobrist;
   Key nonPawnZobrist[2];
+  int mat;
   BitBoard checkers;
   BitBoard pinned;
   BitBoard threatened;
@@ -46,6 +47,8 @@ struct Board {
   Key zobrist;           // zobrist hash of the position
   Key pawnZobrist;       // pawn zobrist hash of the position (pawns + stm)
   Key nonPawnZobrist[2]; // per color non-pawn zobrist hash (pieces + stm)
+
+  int mat; // incremental material + PSQT, packed mg/eg, from the stm's view
 
   BitBoard checkers; // checking piece squares
   BitBoard pinned;   // pinned pieces
@@ -69,9 +72,6 @@ struct Board {
   int castlingRights[64];
 
   BoardHistory history[MAX_SEARCH_PLY + 100];
-
-  Accumulator* accumulators;
-  AccumulatorKingState* refreshTable;
 };
 
 #define NO_PIECE 12
@@ -100,6 +100,11 @@ INLINE int Rank(Square sq) {
 
 INLINE Square MakeSquare(int rank, int file) {
   return rank * 8 + file;
+}
+
+// king (Chebyshev) distance
+INLINE int Distance(Square a, Square b) {
+  return Max(abs(Rank(a) - Rank(b)), abs(File(a) - File(b)));
 }
 
 // The piece's 4 bit lane in the material key
@@ -158,9 +163,7 @@ INLINE Bool IsDraw(Board* board, Ply ply) {
 void MakeNullMove(Board* board);
 void UndoNullMove(Board* board);
 void MakeMove(Move move, Board* board);
-void MakeMoveUpdate(Move move, Board* board, Bool update);
 void UndoMove(Move move, Board* board);
-void UndoMoveUpdate(Move move, Board* board, Bool update);
 
 Bool IsPseudoLegal(Move move, Board* board);
 Bool IsLegal(Move move, Board* board);

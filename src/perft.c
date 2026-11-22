@@ -38,9 +38,9 @@ static uint64_t Perft(Depth depth, Board* board) {
 
   uint64_t nodes = 0;
   while ((move = NextMove(&mp, board, 0))) {
-    MakeMoveUpdate(move, board, 0);
+    MakeMove(move, board);
     nodes += Perft(depth - 1, board);
-    UndoMoveUpdate(move, board, 0);
+    UndoMove(move, board);
   }
 
   return nodes;
@@ -58,9 +58,9 @@ void PerftTest(Depth depth, Board* board) {
   InitPerftMovePicker(&mp, board);
 
   while ((move = NextMove(&mp, board, 0))) {
-    MakeMoveUpdate(move, board, 0);
+    MakeMove(move, board);
     uint64_t nodes = Perft(depth - 1, board);
-    UndoMoveUpdate(move, board, 0);
+    UndoMove(move, board);
 
     printf("%5s: %" PRIu64 "\n", MoveToStr(move, board), nodes);
     total += nodes;

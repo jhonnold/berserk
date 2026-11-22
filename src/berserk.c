@@ -19,31 +19,30 @@
 #include "attacks.h"
 #include "bench.h"
 #include "datagen.h"
-#include "nn/evaluate.h"
-#include "nn/threats.h"
 #include "random.h"
 #include "search.h"
 #include "see.h"
 #include "thread.h"
 #include "transposition.h"
+#include "tuner/tune.h"
 #include "uci.h"
 #include "util.h"
+#include "weights.h"
 #include "zobrist.h"
 
 // Welcome to berserk
 int main(int argc, char** argv) {
   SeedRandom(0);
 
+  InitPSQT();
   InitZobristKeys();
   InitPruningAndReductionTables();
 #ifdef SPSA
   InitSeeValues();
 #endif
   InitAttacks();
-  InitThreats();
   InitCuckoo();
 
-  LoadDefaultNN();
   ThreadsInit();
   TTInit(16);
   ThreadsClearTT();
@@ -57,6 +56,10 @@ int main(int argc, char** argv) {
     Bench(depth);
   } else if (argc > 1 && !strncmp(argv[1], "genfens", 7)) {
     Genfens(argv[1]);
+#ifdef TUNE
+  } else if (argc > 1 && !strncmp(argv[1], "tune", 4)) {
+    Tune();
+#endif
   } else {
     UCILoop();
   }

@@ -61,20 +61,17 @@ Below is a list of many chess engine lists throughout the web (*variance in Elo 
 
 ### Evaluation
 
-- [NNUE](https://www.chessprogramming.org/NNUE)
-  - Horizontally Mirrored 16 King Buckets (12288 inputs)
-  - Threat Inputs (60144 features)
-  - 2x(12288 + 60144 -> 512) -> Pairwise -> 512 -> 16 -> 32 -> 32 -> 1
-  - Clamped + Squared activations, 8 Output Buckets (by piece count)
-- [Berserk FenGen](https://github.com/jhonnold/berserk/tree/fen-gen)
-- [bullet](https://github.com/jw1912/bullet)
-  - The current trainer for all networks.
-- ~~[Grapheus](https://github.com/Luecx/Grapheus)~~
-  - No longer in use, replaced by bullet.
-- ~~[Koivisto's CUDA Trainer](https://github.com/Luecx/CudAD)~~
-  - No longer in use, replaced by Grapheus and later bullet.
-- ~~[Berserk Trainer](https://github.com/jhonnold/berserk-trainer)~~
-  - This has been deprecated in favor of Koivisto's trainer, but trained all networks through Berserk 8.5.1+
+Hand crafted (HCE), as in Berserk 4.x:
+
+- [Tapered](https://www.chessprogramming.org/Tapered_Eval)
+- [Material](https://www.chessprogramming.org/Material)
+- [Piece Square Tables](https://www.chessprogramming.org/Piece-Square_Tables)
+- [Mobility](https://www.chessprogramming.org/Mobility)
+- [Pawn Structure](https://www.chessprogramming.org/Pawn_Structure)
+- [King Safety](https://www.chessprogramming.org/King_Safety)
+- [Space](https://www.chessprogramming.org/Space)
+- [Piece Imbalance](https://www.chessprogramming.org/Material_Tables)
+- Tuned by gradient descent on [Texel](https://www.chessprogramming.org/Texel's_Tuning_Method) style coefficients (`make TUNE=1`, then `./berserk tune`)
 
 ## Building
 

@@ -40,6 +40,14 @@
 #define RANK_7 0x000000000000FF00ULL
 #define RANK_8 0x00000000000000FFULL
 
+#define DARK_SQS 0x55AA55AA55AA55AAULL
+
+extern const BitBoard FILE_MASKS[8];
+extern const BitBoard RANK_MASKS[8];
+extern const BitBoard ADJACENT_FILE_MASKS[8];
+extern const BitBoard FORWARD_RANK_MASKS[2][8];
+extern const BitBoard CENTER_SQS;
+
 INLINE BitBoard Bit(Square sq) {
   return 1ULL << sq;
 }
@@ -76,6 +84,14 @@ INLINE BitBoard ShiftN(BitBoard bb) {
 
 INLINE BitBoard ShiftS(BitBoard bb) {
   return bb << 8;
+}
+
+INLINE BitBoard ShiftNN(BitBoard bb) {
+  return bb >> 16;
+}
+
+INLINE BitBoard ShiftSS(BitBoard bb) {
+  return bb << 16;
 }
 
 INLINE BitBoard ShiftW(BitBoard bb) {
@@ -118,6 +134,25 @@ INLINE int PopLSB(BitBoard* bb) {
   int sq = LSB(*bb);
   *bb &= *bb - 1;
   return sq;
+}
+
+// smear every bit to the board's edge in one direction (N or S)
+INLINE BitBoard Fill(BitBoard initial, int direction) {
+  switch (direction) {
+    case S:
+      initial |= (initial << 8);
+      initial |= (initial << 16);
+      return initial | (initial << 32);
+    case N:
+      initial |= (initial >> 8);
+      initial |= (initial >> 16);
+      return initial | (initial >> 32);
+    default: return initial;
+  }
+}
+
+INLINE BitBoard FileFill(BitBoard initial) {
+  return Fill(initial, N) | Fill(initial, S);
 }
 
 INLINE void PrintBB(BitBoard bitboard) {

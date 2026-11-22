@@ -1,18 +1,22 @@
 # General
 EXE      = berserk
-SRC      = attacks.c bench.c berserk.c board.c datagen.c eval.c history.c move.c movegen.c movepick.c options.c perft.c random.c \
-		   search.c see.c tb.c thread.c transposition.c tune.c uci.c util.c zobrist.c nn/accumulator.c nn/evaluate.c nn/threats.c pyrrhic/tbprobe.c
+SRC      = attacks.c bench.c berserk.c bits.c board.c datagen.c endgame.c eval.c history.c move.c movegen.c movepick.c options.c \
+		   pawns.c perft.c random.c search.c see.c tb.c thread.c transposition.c tune.c uci.c util.c weights.c zobrist.c \
+		   tuner/tune.c tuner/util.c pyrrhic/tbprobe.c
 CC       = clang
 VERSION  = 20261114
-MAIN_NETWORK = berserk-6fd12bbd95c8.nn
-EVALFILE = $(MAIN_NETWORK)
-NETWORK_BASE = https://github.com/jhonnold/berserk-networks/releases/download/networks
-DEFS     = -DVERSION=\"$(VERSION)\" -DEVALFILE=\"$(EVALFILE)\" -DNDEBUG
+DEFS     = -DVERSION=\"$(VERSION)\" -DNDEBUG
 
 # SPSA=1 turns the tunables in tune.h into UCI options (set the default to 1 on a tuning branch)
 SPSA     ?= 0
 ifeq ($(SPSA), 1)
 	DEFS += -DSPSA
+endif
+
+# TUNE=1 builds the gradient descent eval tuner behind "./berserk tune"
+TUNE     ?= 0
+ifeq ($(TUNE), 1)
+	DEFS += -DTUNE -fopenmp
 endif
 
 # Flags
@@ -75,13 +79,13 @@ else ifeq ($(findstring avx512, $(ARCH)), avx512)
 	CFLAGS = $(FLAGS) $(MAVX512)
 endif
 
-openbench: download-network
+openbench:
 	$(MAKE) ARCH=avx2 pgo
 
-build: download-network
+build:
 	$(MAKE) ARCH=$(ARCH) all
 
-pgo: download-network
+pgo:
 ifeq ($(findstring gcc, $(CC)), gcc)
 	$(MAKE) ARCH=$(ARCH) PGOFLAGS="-fprofile-generate=pgo" all
 
@@ -107,44 +111,6 @@ endif
 
 all:
 	$(CC) $(CFLAGS) $(SRC) $(LIBS) -o $(EXE)
-
-download-network:
-	@if [ "$(EVALFILE)" = "$(MAIN_NETWORK)" ]; then \
-		echo "Using the current best network: $(EVALFILE)"; \
-		if test -f "$(EVALFILE)"; then \
-			echo "File already downloaded"; \
-		elif hash wget 2>/dev/null; then \
-			echo "Downloading $(EVALFILE) with wget"; wget -qO- $(NETWORK_BASE)/$(EVALFILE) > $(EVALFILE); \
-		elif hash curl 2>/dev/null; then \
-			echo "Downloading $(EVALFILE) with curl"; curl -fskL $(NETWORK_BASE)/$(EVALFILE) > $(EVALFILE); \
-		fi; \
-		if test -f "$(EVALFILE)"; then \
-			if hash shasum 2>/dev/null; then \
-				if [ "$(EVALFILE)" = "berserk-"`shasum -a 256 $(EVALFILE) | cut -c1-12`".nn" ]; then \
-					echo "Downloaded network $(EVALFILE) and verified"; \
-				else \
-					echo "Downloaded network $(EVALFILE) failed validation"; \
-					exit 1; \
-				fi; \
-			elif hash sha256sum 2>/dev/null; then \
-				if [ "$(EVALFILE)" = "berserk-"`sha256sum $(EVALFILE) | cut -c1-12`".nn" ]; then \
-					echo "Downloaded network $(EVALFILE) and verified"; \
-				else \
-					echo "Downloaded network $(EVALFILE) failed validation"; \
-					exit 1; \
-				fi; \
-			else \
-				echo "Downloaded network $(EVALFILE), but unable to verify"; \
-			fi; \
-		else \
-			echo "Unable to download network: $(EVALFILE)"; \
-			exit 1; \
-		fi; \
-	elif test -f "$(EVALFILE)"; then \
-		echo "Using network: $(EVALFILE)"; \
-	else \
-		echo "Unknown network: $(EVALFILE)"; \
-	fi;
 
 clean:
 	rm -f $(EXE)

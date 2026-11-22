@@ -37,10 +37,8 @@ typedef int Depth;     // remaining search depth
 typedef int Ply;       // distance from the root (or game start)
 typedef int Bool;      // 0 or 1
 
-// defined in board.h, nn/defs.h and thread.h; most headers only need pointers
+// defined in board.h and thread.h; most headers only need pointers
 typedef struct Board Board;
-typedef struct Accumulator Accumulator;
-typedef struct AccumulatorKingState AccumulatorKingState;
 typedef struct ThreadData ThreadData;
 
 enum {

@@ -1,5 +1,5 @@
 // Berserk is a UCI compliant chess engine written in C
-// Copyright (C) 2026 Jay Honnold
+// Copyright (C) 2024 Jay Honnold
 
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -14,17 +14,18 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-#ifndef EVALUATE_H
-#define EVALUATE_H
+#ifndef ENDGAME_H
+#define ENDGAME_H
 
-#include "../types.h"
+#include "types.h"
 
-#define SPARSE_CHUNK_SIZE 4
+int Push(Board* board, int ss);
+int StaticMaterialScore(int side, Board* board);
+int EvaluateMaterialOnlyEndgame(Board* board);
+int EvaluateKXK(Board* board);
 
-int OutputBucket(Board* board);
-Score Propagate(Accumulator* accumulator, const Color stm, const int bucket);
-
-void LoadDefaultNN(void);
-int LoadNetwork(char* path);
+uint8_t GetKPKBit(uint32_t bit);
+uint32_t KPKIndex(int ssKing, int wsKing, int p, int stm);
+uint8_t KPKDraw(int ss, int ssKing, int wsKing, int p, int stm);
 
 #endif

@@ -29,7 +29,6 @@
 #include "eval.h"
 #include "move.h"
 #include "movegen.h"
-#include "nn/evaluate.h"
 #include "options.h"
 #include "perft.h"
 #include "pyrrhic/tbprobe.h"
@@ -297,7 +296,7 @@ static void CmdPosition(char* args, Board* board) {
     if (!enteredMove)
       break;
 
-    MakeMoveUpdate(enteredMove, board, 0);
+    MakeMove(enteredMove, board);
 
     if (board->fmr == 0)
       board->histPly = board->nullply = 0;
@@ -390,25 +389,6 @@ static void OptContempt(int n, Board* board) {
   CONTEMPT = n;
 }
 
-static void OptEvalFile(char* path, Board* board) {
-  (void) board;
-
-  Bool success = 0;
-
-  if (strncmp(path, "<empty>", 7))
-    success = LoadNetwork(path);
-  else {
-    LoadDefaultNN();
-    success = 1;
-  }
-
-  if (success) {
-    // the refresh tables cache accumulators built from the previous network's weights
-    ThreadsResetRefreshTables();
-    printf("info string set EvalFile to value %s\n", path);
-  }
-}
-
 static void OptMinimal(int b, Board* board) {
   (void) board;
 
@@ -454,7 +434,6 @@ static const UCIOption OPTIONS[] = {
   {"UCI_Chess960", OPT_CHECK, 0, 0, 1, OptChess960, NULL},
   {"MoveOverhead", OPT_SPIN, 50, 0, 10000, OptMoveOverhead, NULL},
   {"Contempt", OPT_SPIN, 0, -100, 100, OptContempt, NULL},
-  {"EvalFile", OPT_STRING, 0, 0, 0, NULL, OptEvalFile},
   {"Minimal", OPT_CHECK, 0, 0, 1, OptMinimal, NULL},
   {"Normalize", OPT_CHECK, 1, 0, 1, OptNormalize, NULL},
   {"SoftNodes", OPT_CHECK, 0, 0, 1, OptSoftNodes, NULL},
@@ -671,7 +650,7 @@ static void CmdSee(char* args, Board* board) {
 static void CmdApply(char* args, Board* board) {
   Move m = ParseMove(args, board);
   if (m) {
-    MakeMoveUpdate(m, board, 0);
+    MakeMove(m, board);
     PrintBoard(board);
   } else
     printf("info string Invalid move!\n");

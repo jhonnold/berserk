@@ -24,7 +24,11 @@ jobs:
         cd src
         clang-${{matrix.version}} -std=gnu11 -march=x86-64-v3 -fsyntax-only -Werror \
           -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wmissing-variable-declarations \
-          -Wwrite-strings -Wvla -Wcast-qual -DVERSION='"ci"' -DEVALFILE='"none"' *.c nn/*.c
+          -Wwrite-strings -Wvla -Wcast-qual -DVERSION='"ci"' *.c tuner/*.c
+        # the gradient descent tuner only compiles with TUNE
+        clang-${{matrix.version}} -std=gnu11 -march=x86-64-v3 -fsyntax-only -Werror -fopenmp -DTUNE \
+          -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wmissing-variable-declarations \
+          -Wwrite-strings -Wvla -Wcast-qual -DVERSION='"ci"' *.c tuner/*.c
 
     - name: Bench
       run: |
@@ -45,9 +49,9 @@ jobs:
       - uses: actions/checkout@v4
 
       # Pinned: the previous action ran clang-format 12, which cannot parse .clang-format and passed everything.
-      # pyrrhic and incbin.h are vendored.
+      # pyrrhic is vendored; kpk.h is a generated bitbase.
       - name: Check formatting
         run: |
           python3 -m venv /tmp/cf && /tmp/cf/bin/pip install -q clang-format==21.1.8
           /tmp/cf/bin/clang-format --dry-run --Werror \
-            $(git ls-files 'src/*.c' 'src/*.h' | grep -v -e '^src/pyrrhic/' -e '^src/incbin.h$')
+            $(git ls-files 'src/*.c' 'src/*.h' | grep -v -e '^src/pyrrhic/' -e '^src/kpk.h$')

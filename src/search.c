@@ -28,7 +28,6 @@
 #include "move.h"
 #include "movegen.h"
 #include "movepick.h"
-#include "nn/accumulator.h"
 #include "options.h"
 #include "pyrrhic/tbprobe.h"
 #include "see.h"
@@ -183,7 +182,7 @@ static void SetupMainThread(Board* board) {
   mainThread->tbhits     = 0;
   mainThread->nmpMinPly  = 0;
 
-  memcpy(&mainThread->board, board, offsetof(Board, accumulators));
+  memcpy(&mainThread->board, board, sizeof(Board));
 
   if (Limits.searchMoves) {
     for (int i = 0; i < Limits.searchable.count; i++)
@@ -219,7 +218,7 @@ static void SetupOtherThreads(Board* board) {
 
     thread->numRootMoves = mainThread->numRootMoves;
 
-    memcpy(&thread->board, board, offsetof(Board, accumulators));
+    memcpy(&thread->board, board, sizeof(Board));
   }
 }
 
@@ -348,8 +347,6 @@ void Search(ThreadData* thread) {
 
   thread->depth          = 0;
   thread->completedDepth = 0;
-  ResetAccumulator(board->accumulators, board, WHITE);
-  ResetAccumulator(board->accumulators, board, BLACK);
   SetContempt(thread->contempt, board->stm);
 
   PV nullPv;
@@ -1136,7 +1133,7 @@ void SearchClearThread(ThreadData* thread) {
   memset(&thread->caph, 0, sizeof(thread->caph));
   CorrectionClearPart(thread->idx, Threads.count);
   memset(&thread->contCorrection, 0, sizeof(thread->contCorrection));
+  memset(&thread->pawnHashTable, 0, sizeof(thread->pawnHashTable));
 
-  thread->board.accumulators = thread->accumulators;
-  thread->previousScore      = UNKNOWN;
+  thread->previousScore = UNKNOWN;
 }

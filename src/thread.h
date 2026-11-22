@@ -21,6 +21,7 @@
 #include <stdatomic.h>
 
 #include "board.h"
+#include "pawns.h"
 #include "types.h"
 
 // Tracking the principal variation
@@ -54,8 +55,6 @@ struct ThreadData {
   Ply nmpMinPly;
   Color npmColor;
 
-  Accumulator* accumulators; // base of the per ply stack; board.accumulators walks it
-
   Board board;
 
   Score contempt[2];
@@ -69,6 +68,8 @@ struct ThreadData {
   int16_t caph[12][64][2][7];    // capture history (piece - to - defeneded - captured_type)
 
   int16_t contCorrection[12][64][12][64];
+
+  PawnHashEntry pawnHashTable[PAWN_TABLE_SIZE];
 
   int action, calls;
   pthread_t nativeThread;
@@ -98,7 +99,6 @@ void ThreadsInit(void);
 
 void ThreadsClearTT(void);
 void ThreadsClearSearch(void);
-void ThreadsResetRefreshTables(void);
 uint64_t NodesSearched(void);
 uint64_t TBHits(void);
 

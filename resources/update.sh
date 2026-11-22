@@ -14,7 +14,7 @@ else
 fi
 
 # Clone Berserk
-git clone --depth 1 --branch main https://github.com/jhonnold/berserk.git
+git clone --depth 1 --branch modern-hce https://github.com/jhonnold/berserk.git
 success=$?
 
 if [[ success -eq 0 ]]; then

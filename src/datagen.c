@@ -82,7 +82,7 @@ static int PlayRandomMoves(Board* board, int n) {
       return 0;
 
     if (i < n)
-      MakeMoveUpdate(moves.moves[RandomUInt64() % moves.count], board, 0);
+      MakeMove(moves.moves[RandomUInt64() % moves.count], board);
   }
 
   return 1;
