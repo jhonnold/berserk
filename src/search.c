@@ -44,7 +44,7 @@
 // arrays to store these pruning cutoffs at specific depths
 SearchParams Limits;
 
-static int LMR[MAX_SEARCH_PLY][64];
+static int LMR[2][MAX_SEARCH_PLY][64]; // [noisy][depth][moves]
 static int LMP[2][MAX_SEARCH_PLY];
 static int STATIC_PRUNE[2][MAX_SEARCH_PLY];
 
@@ -65,10 +65,13 @@ void ResetLimits(void) {
 
 void InitPruningAndReductionTables(void) {
   for (Depth depth = 1; depth < MAX_SEARCH_PLY; depth++)
-    for (int moves = 1; moves < 64; moves++)
-      LMR[depth][moves] = (log(depth) * log(moves) / LMR_DIV + LMR_BASE) * 1024; // in 1/1024 plies
+    for (int moves = 1; moves < 64; moves++) {
+      LMR[0][depth][moves] = (log(depth) * log(moves) / LMR_DIV + LMR_BASE) * 1024; // in 1/1024 plies
+      LMR[1][depth][moves] = (log(depth) * log(moves) / LMR_DIV_NOISY + LMR_BASE_NOISY) * 1024;
+    }
 
-  LMR[0][0] = LMR[0][1] = LMR[1][0] = 0;
+  for (int noisy = 0; noisy < 2; noisy++)
+    LMR[noisy][0][0] = LMR[noisy][0][1] = LMR[noisy][1][0] = 0;
 
   for (Depth depth = 0; depth < MAX_SEARCH_PLY; depth++) {
     // LMP has both a improving (more strict) and non-improving evalution
@@ -641,8 +644,8 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     // Reverse Futility Pruning
     // i.e. the static eval is so far above beta we prune
     if (depth <= RFP_DEPTH && !ss->skip && eval < TB_WIN_BOUND && eval >= beta &&
-        eval - RFP_MARGIN * depth + RFP_IMPROVING * (improving && !opponentHasEasyCapture) +
-            RFP_DECLINING * opponentDeclining >=
+        eval - RFP_MARGIN * depth - RFP_MARGIN_SQ * depth * depth +
+            RFP_IMPROVING * (improving && !opponentHasEasyCapture) + RFP_DECLINING * opponentDeclining >=
           beta &&
         (!hashMove || GetHistory(ss, thread, hashMove) > RFP_HISTORY))
       return (eval + beta) / 2;
@@ -663,6 +666,7 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     // they still can't catch up (this is usually countered by captures or mate
     // threats)
     if (depth >= NMP_DEPTH && (ss - 1)->move != NULL_MOVE && !ss->skip && !opponentHasEasyCapture && eval >= beta &&
+        (!NMP_SE_ON || ss->staticEval >= beta + Max(NMP_SE_BASE - NMP_SE_DEPTH * depth, 0)) &&
         HasNonPawn(board, board->stm) && (ss->ply >= thread->nmpMinPly || board->stm != thread->npmColor)) {
       Depth R = NMP_BASE + NMP_DEPTH_SCALE * depth / 1024 + Min(NMP_EVAL_SCALE * (eval - beta) / 1024, NMP_EVAL_MAX);
 
@@ -751,9 +755,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     int history          = GetHistory(ss, thread, move);
 
     // reduction in 1/1024 plies
-    int R = LMR[Min(depth, 63)][Min(legalMoves, 63)];
+    int R = LMR[IsCap(move) || PromoPT(move) == QUEEN][Min(depth, 63)][Min(legalMoves, 63)];
     R -= LMR_HISTORY * history / 65536;                           // adjust reduction based on historical score
     R += LMR_NOISY_HASH * (IsCap(hashMove) || IsPromo(hashMove)); // increase reduction if hash move is noisy
+    R -= LMR_MOVE * Min(legalMoves, 63);                          // later moves grow more slowly
 
     if (bestScore > -TB_WIN_BOUND) {
       if (!isRoot && legalMoves >= LMP[improving][depth])
@@ -839,7 +844,7 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     if (depth > 1 && legalMoves > 1 && !(isPV && IsCap(move))) {
       // increase reduction on non-pv
       if (!ttPv)
-        R += LMR_NOT_PV;
+        R += LMR_NOT_PV + LMR_NOT_PV_NOISY * (IsCap(move) || PromoPT(move) == QUEEN);
 
       // increase reduction if our eval is declining
       if (!improving)
@@ -858,13 +863,16 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       // https://talkchess.com/forum3/viewtopic.php?f=7&t=47577&start=10#p519741
       // and https://www.chessprogramming.org/Node_Types
       if (cutnode)
-        R += LMR_CUTNODE + LMR_CUTNODE_QUIET * !IsCap(move);
+        R +=
+          LMR_CUTNODE + LMR_CUTNODE_QUIET * !IsCap(move) + LMR_CUTNODE_NOISY * (IsCap(move) || PromoPT(move) == QUEEN);
 
       if (ttDepth >= depth)
         R -= LMR_TT_DEPTH;
 
       // prevent dropping into QS, extending, or reducing all extensions
-      R             = Min(newDepth, Max(ReductionPlies(R), 1));
+      R = Min(newDepth, Max(ReductionPlies(R), 1));
+      if (LMR_MIN_DEPTH) // the reduced search stays out of qsearch
+        R = Max(1, Min(R, newDepth - LMR_MIN_DEPTH));
       ss->reduction = R;
 
       Depth lmrDepth = newDepth - R;
@@ -1038,7 +1046,7 @@ static Score Quiesce(Score alpha, Score beta, Depth depth, ThreadData* thread, S
 
   MovePicker mp;
   if (!inCheck)
-    InitQSMovePicker(&mp, thread, depth >= -1);
+    InitQSMovePicker(&mp, thread, depth > -QS_CHECK_PLIES);
   else
     InitQSEvasionsPicker(&mp, hashMove, thread, ss);
 
@@ -1050,13 +1058,16 @@ static Score Quiesce(Score alpha, Score beta, Depth depth, ThreadData* thread, S
 
     legalMoves++;
 
+    if (!inCheck && legalMoves > QS_MOVE_LIMIT)
+      break;
+
     if (bestScore > -TB_WIN_BOUND) {
       if (!inCheck && mp.phase != QS_PLAY_QUIET_CHECKS && futility <= alpha && !SEE(board, move, 1)) {
         bestScore = Max(bestScore, futility);
         continue;
       }
 
-      if (!SEE(board, move, 0))
+      if (!SEE(board, move, -QS_SEE_MARGIN))
         continue;
     }
 
