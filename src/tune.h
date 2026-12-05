@@ -105,7 +105,7 @@
   INT(QS_FUTILITY, 77, 40, 120)                  \
   INT(QS_SEE_MARGIN, 3, 0, 80)                   \
   INT(QS_MOVE_LIMIT, 31, 3, 32)                  \
-  INT(QS_CHECK_PLIES, 1, 0, 2)                   \
+  INT(QS_CHECK_PLIES, 2, 0, 2)                   \
   INT(SEE_PAWN, 86, 0, 172)                      \
   INT(SEE_KNIGHT, 326, 0, 652)                   \
   INT(SEE_BISHOP, 394, 0, 788)                   \
