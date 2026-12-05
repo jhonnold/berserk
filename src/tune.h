@@ -24,14 +24,16 @@
 // a value must stay inside a bound (divisors > 0, time fractions < 1).
 #define TUNABLES(INT, FLOAT)                     \
   /* reduction and pruning tables */             \
-  FLOAT(LMR_BASE, 0.1694, 0.0, 0.3388)           \
-  FLOAT(LMR_DIV, 2.1350, 1.0, 4.2700)            \
-  FLOAT(LMP_BASE, 1.4309, 0.0, 2.8618)           \
-  FLOAT(LMP_SCALE, 0.3339, 0.0, 0.6678)          \
-  FLOAT(LMP_IMP_BASE, 1.7721, 0.0, 3.5442)       \
-  FLOAT(LMP_IMP_SCALE, 0.9801, 0.0, 1.9602)      \
-  FLOAT(SEE_QUIET, 13.7791, 0.0, 27.5582)        \
-  FLOAT(SEE_NOISY, 108.3466, 0.0, 216.6932)      \
+  FLOAT(LMR_BASE, 0.8586, -0.5, 2.5)           \
+  FLOAT(LMR_DIV, 1.9109, 1.5, 2.6)               \
+  FLOAT(LMR_BASE_NOISY, 0.2212, -1.0, 2.0)    \
+  FLOAT(LMR_DIV_NOISY, 1.9678, 1.5, 3.0)         \
+  FLOAT(LMP_BASE, 1.3715, 0.5, 2.5)              \
+  FLOAT(LMP_SCALE, 0.2294, 0.15, 0.6)            \
+  FLOAT(LMP_IMP_BASE, 1.7116, 1.0, 3.0)          \
+  FLOAT(LMP_IMP_SCALE, 0.8910, 0.5, 1.4)         \
+  FLOAT(SEE_QUIET, 13.5612, 8.0, 20.0)           \
+  FLOAT(SEE_NOISY, 97.7188, 60.0, 160.0)         \
                                                  \
   /* time management */                          \
   FLOAT(TM_ALLOC_TIME, 0.4193, 0.0, 0.8386)      \
@@ -53,46 +55,57 @@
   INT(EVAL_FMR_DIV, 200, 101, 400)               \
   INT(ASP_DELTA, 8, 1, 16)                       \
   INT(ASP_GROWTH, 16, 0, 32)                     \
-  INT(IIR_DEPTH, 4, 0, 8)                        \
-  INT(DECLINE_MARGIN, 79, 0, 158)                \
-  INT(RFP_DEPTH, 10, 0, 20)                      \
-  INT(RFP_MARGIN, 83, 0, 166)                    \
-  INT(RFP_IMPROVING, 148, 0, 296)                \
-  INT(RFP_DECLINING, 25, 0, 50)                  \
-  INT(RFP_HISTORY, 10790, 0, 21580)              \
-  INT(RAZOR_DEPTH, 5, 0, 10)                     \
-  INT(RAZOR_MARGIN, 146, 0, 292)                 \
-  INT(NMP_DEPTH, 5, 0, 10)                       \
-  INT(NMP_BASE, 4, 0, 8)                         \
-  INT(NMP_DEPTH_SCALE, 367, 0, 734)              \
-  INT(NMP_EVAL_SCALE, 9, 0, 18)                  \
-  INT(NMP_EVAL_MAX, 4, 0, 8)                     \
-  INT(NMP_VERIFY_DEPTH, 14, 0, 28)               \
-  INT(PROBCUT_DEPTH, 6, 0, 12)                   \
-  INT(PROBCUT_MARGIN, 168, 0, 336)               \
-  INT(LMR_HISTORY, 6144, 0, 12288)               \
-  INT(LMR_NOISY_HASH, 1024, 0, 2048)             \
-  INT(LMR_NOT_PV, 2048, 0, 4096)                 \
-  INT(LMR_NOT_IMPROVING, 1024, 0, 2048)          \
-  INT(LMR_KILLER, 2048, 0, 4096)                 \
-  INT(LMR_CHECK, 1024, 0, 2048)                  \
-  INT(LMR_CUTNODE, 1024, 0, 2048)                \
-  INT(LMR_CUTNODE_QUIET, 1024, 0, 2048)          \
-  INT(LMR_TT_DEPTH, 1024, 0, 2048)               \
-  INT(HP_DEPTH, 4, 0, 8)                         \
-  INT(HP_MARGIN, 2850, 0, 5700)                  \
-  INT(FP_DEPTH, 10, 0, 20)                       \
-  INT(FP_BASE, 66, 0, 132)                       \
-  INT(FP_SCALE, 44, 0, 88)                       \
-  INT(SE_DEPTH, 6, 0, 12)                        \
-  INT(SE_MARGIN, 6, 0, 12)                       \
-  INT(SE_TRIPLE_MARGIN, 43, 0, 86)               \
-  INT(SE_TRIPLE_LIMIT, 7, 0, 14)                 \
-  INT(SE_DOUBLE_MARGIN, 12, 0, 24)               \
-  INT(SE_DOUBLE_LIMIT, 6, 0, 12)                 \
-  INT(DEEPER_MARGIN, 61, 0, 122)                 \
-  INT(HIST_BETA_MARGIN, 75, 0, 150)              \
-  INT(QS_FUTILITY, 79, 0, 158)                   \
+  INT(IIR_DEPTH, 2, 2, 6)                        \
+  INT(DECLINE_MARGIN, 77, 40, 120)               \
+  INT(RFP_DEPTH, 9, 7, 15)                       \
+  INT(RFP_MARGIN, 74, 50, 130)                   \
+  INT(RFP_MARGIN_SQ, 0, 0, 6)                    \
+  INT(RFP_IMPROVING, 151, 80, 240)               \
+  INT(RFP_DECLINING, 26, 0, 60)                  \
+  INT(RFP_HISTORY, 11012, 5000, 16000)           \
+  INT(RAZOR_DEPTH, 4, 2, 6)                      \
+  INT(RAZOR_MARGIN, 163, 120, 400)               \
+  INT(NMP_DEPTH, 4, 3, 7)                        \
+  INT(NMP_BASE, 7, 3, 8)                         \
+  INT(NMP_DEPTH_SCALE, 416, 250, 600)            \
+  INT(NMP_EVAL_SCALE, 9, 4, 16)                  \
+  INT(NMP_EVAL_MAX, 3, 2, 7)                     \
+  INT(NMP_VERIFY_DEPTH, 14, 10, 20)              \
+  INT(NMP_SE_ON, 1, 0, 1)                        \
+  INT(NMP_SE_BASE, 219, 100, 400)                \
+  INT(NMP_SE_DEPTH, 23, 8, 36)                   \
+  INT(LMR_MIN_DEPTH, 1, 0, 1)                    \
+  INT(PROBCUT_DEPTH, 6, 3, 7)                    \
+  INT(PROBCUT_MARGIN, 163, 80, 220)              \
+  INT(LMR_HISTORY, 6912, 4000, 10000)            \
+  INT(LMR_NOISY_HASH, 1087, 500, 1600)           \
+  INT(LMR_NOT_PV, 2046, 1000, 3500)              \
+  INT(LMR_NOT_IMPROVING, 1301, 500, 2500)        \
+  INT(LMR_KILLER, 2010, 0, 2500)                 \
+  INT(LMR_CHECK, 1186, 0, 2048)                  \
+  INT(LMR_CUTNODE, 844, 500, 4500)               \
+  INT(LMR_CUTNODE_QUIET, 963, 0, 2048)           \
+  INT(LMR_TT_DEPTH, 867, 0, 2048)                \
+  INT(LMR_MOVE, 0, 0, 100)                       \
+  INT(LMR_NOT_PV_NOISY, -88, -1500, 1500)        \
+  INT(LMR_CUTNODE_NOISY, 97, -2500, 1000)        \
+  INT(HP_DEPTH, 4, 3, 8)                         \
+  INT(HP_MARGIN, 2895, 1500, 3500)               \
+  INT(FP_DEPTH, 10, 8, 16)                       \
+  INT(FP_BASE, 63, 30, 100)                      \
+  INT(FP_SCALE, 45, 20, 70)                      \
+  INT(SE_DEPTH, 6, 4, 8)                         \
+  INT(SE_MARGIN, 6, 3, 10)                       \
+  INT(SE_TRIPLE_MARGIN, 49, 20, 70)              \
+  INT(SE_TRIPLE_LIMIT, 6, 3, 12)                 \
+  INT(SE_DOUBLE_MARGIN, 12, 5, 20)               \
+  INT(SE_DOUBLE_LIMIT, 6, 3, 10)                 \
+  INT(DEEPER_MARGIN, 59, 30, 100)                \
+  INT(HIST_BETA_MARGIN, 79, 40, 110)             \
+  INT(QS_FUTILITY, 77, 40, 120)                  \
+  INT(QS_SEE_MARGIN, 3, 0, 80)                   \
+  INT(QS_MOVE_LIMIT, 31, 3, 32)                  \
+  INT(QS_CHECK_PLIES, 1, 0, 2)                   \
   INT(SEE_PAWN, 86, 0, 172)                      \
   INT(SEE_KNIGHT, 326, 0, 652)                   \
   INT(SEE_BISHOP, 394, 0, 788)                   \
