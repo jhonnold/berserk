@@ -1018,9 +1018,9 @@ static Score Quiesce(Score alpha, Score beta, Depth depth, ThreadData* thread, S
   } else {
     eval = StaticEval(thread, ss, tt, ttHit, ttEval, ttScore, ttBound, ttPv, &rawEval);
 
-    // stand pat
+    // stand pat, blended toward beta unless the TT score replaced the static eval
     if (eval >= beta)
-      return eval;
+      return eval == AdjustEvalOnFMR(board, ss->staticEval) ? (eval + beta) / 2 : eval;
 
     if (eval > alpha)
       alpha = eval;
