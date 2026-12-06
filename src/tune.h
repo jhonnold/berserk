@@ -70,6 +70,8 @@
   INT(NMP_EVAL_SCALE, 11, 0, 22)                 \
   INT(NMP_EVAL_MAX, 2, 0, 4)                     \
   INT(NMP_VERIFY_DEPTH, 15, 0, 30)               \
+  INT(NMP_SE_BASE, 135, 0, 270)                  \
+  INT(NMP_SE_DEPTH, 15, 0, 30)                   \
   INT(PROBCUT_DEPTH, 6, 0, 12)                   \
   INT(PROBCUT_MARGIN, 185, 0, 370)               \
   INT(LMR_HISTORY, 5768, 0, 11536)               \
