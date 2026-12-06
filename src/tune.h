@@ -58,7 +58,8 @@
   INT(IIR_DEPTH, 2, 0, 4)                        \
   INT(DECLINE_MARGIN, 63, 0, 126)                \
   INT(RFP_DEPTH, 9, 0, 18)                       \
-  INT(RFP_MARGIN, 68, 0, 136)                    \
+  INT(RFP_MARGIN, 41, 0, 82)                     \
+  INT(RFP_MARGIN_SQ, 3, 0, 6)                    \
   INT(RFP_IMPROVING, 123, 0, 246)                \
   INT(RFP_DECLINING, 22, 0, 44)                  \
   INT(RFP_HISTORY, 9666, 0, 19332)               \
