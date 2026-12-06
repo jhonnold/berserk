@@ -72,6 +72,7 @@
   INT(NMP_VERIFY_DEPTH, 15, 0, 30)               \
   INT(PROBCUT_DEPTH, 6, 0, 12)                   \
   INT(PROBCUT_MARGIN, 185, 0, 370)               \
+  INT(PROBCUT_IMPROVING, 52, 0, 104)             \
   INT(LMR_HISTORY, 5768, 0, 11536)               \
   INT(LMR_NOISY_HASH, 1194, 0, 2388)             \
   INT(LMR_NOT_PV, 1354, 0, 2708)                 \
