@@ -725,8 +725,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
         if (LoadRlx(Threads.stop))
           return 0;
 
-        if (score >= probBeta)
+        if (score >= probBeta) {
+          TTPut(tt, board->zobrist, depth - 3, score, BOUND_LOWER, move, ss->ply, rawEval, ttPv);
           return score;
+        }
       }
     }
   }
