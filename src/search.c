@@ -706,7 +706,7 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     Score probBeta = beta + PROBCUT_MARGIN;
     if (depth >= PROBCUT_DEPTH && !ss->skip && abs(beta) < TB_WIN_BOUND &&
         !(ttHit && ttDepth >= depth - 3 && ttScore < probBeta)) {
-      InitPCMovePicker(&mp, thread, probBeta > eval);
+      InitPCMovePicker(&mp, thread, probBeta - eval);
       while ((move = NextMove(&mp, board, 1))) {
         if (!IsLegal(move, board))
           continue;
