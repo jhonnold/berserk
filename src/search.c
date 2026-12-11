@@ -1005,6 +1005,12 @@ static Score Quiesce(Score alpha, Score beta, Depth depth, ThreadData* thread, S
   if (ss->ply >= MAX_SEARCH_PLY - 1)
     return inCheck ? 0 : Evaluate(board, thread);
 
+  if (board->fmr >= 3 && alpha < 0 && HasCycle(board, ss->ply)) {
+    alpha = 2 - (thread->nodes & 0x3);
+    if (alpha >= beta)
+      return alpha;
+  }
+
   // check the transposition table for previous info
   Bool ttHit        = 0;
   Score ttScore     = UNKNOWN;
