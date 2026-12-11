@@ -64,7 +64,6 @@
   INT(RFP_HISTORY, 9666, 0, 19332)               \
   INT(RAZOR_DEPTH, 4, 0, 8)                      \
   INT(RAZOR_MARGIN, 158, 0, 316)                 \
-  INT(NMP_DEPTH, 6, 0, 12)                       \
   INT(NMP_BASE, 4, 0, 8)                         \
   INT(NMP_DEPTH_SCALE, 392, 0, 784)              \
   INT(NMP_EVAL_SCALE, 11, 0, 22)                 \
