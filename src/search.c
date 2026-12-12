@@ -1062,7 +1062,7 @@ static Score Quiesce(Score alpha, Score beta, Depth depth, ThreadData* thread, S
         continue;
       }
 
-      if (!SEE(board, move, 0))
+      if (!SEE(board, move, -QS_SEE_MARGIN))
         continue;
     }
 
