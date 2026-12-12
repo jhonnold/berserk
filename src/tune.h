@@ -97,6 +97,7 @@
   INT(DEEPER_MARGIN, 70, 0, 140)                 \
   INT(HIST_BETA_MARGIN, 66, 0, 132)              \
   INT(QS_FUTILITY, 71, 0, 142)                   \
+  INT(QS_SEE_MARGIN, 40, 0, 80)                  \
   INT(SEE_PAWN, 65, 0, 130)                      \
   INT(SEE_KNIGHT, 330, 0, 660)                   \
   INT(SEE_BISHOP, 428, 0, 856)                   \
