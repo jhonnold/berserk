@@ -971,6 +971,12 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
   if (!ss->skip && !(isRoot && thread->multiPV > 0))
     TTPut(tt, board->zobrist, depth, bestScore, bound, bestMove, ss->ply, rawEval, ttPv);
 
+  // no move beat alpha: the parent's quiet move was a good one, reward it
+  Move prior = (ss - 1)->move;
+  if (bound == BOUND_UPPER && !ss->skip && !isRoot && prior && !IsCap(prior) && !IsPromo(prior) &&
+      !LoadRlx(Threads.stop))
+    UpdateCH(ss - 1, prior, HistoryBonus(depth));
+
   if (!inCheck && !IsCap(bestMove) && (bound & (bestScore >= ss->staticEval ? BOUND_LOWER : BOUND_UPPER))) {
     UpdateCorrection(ss->staticEval, bestScore, depth, board);
     UpdateContCorrection(ss->staticEval, bestScore, depth, ss);
