@@ -30,6 +30,7 @@ void UpdateHistories(SearchStack* ss,
                      ThreadData* thread,
                      Move bestMove,
                      Depth depth,
+                     int scale,
                      Move quiets[],
                      int nQ,
                      Move captures[],
@@ -37,7 +38,7 @@ void UpdateHistories(SearchStack* ss,
   Board* board = &thread->board;
   Color stm    = board->stm;
 
-  int16_t inc = HistoryBonus(depth);
+  int16_t inc = HistoryBonus(depth) * scale / 1024;
 
   if (!IsCap(bestMove)) {
     if (PromoPT(bestMove) != QUEEN) {

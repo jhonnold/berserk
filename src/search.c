@@ -946,10 +946,14 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
       // we're failing high
       if (alpha >= beta) {
+        // quiet cutoffs update less, and a quiet the ordering did not expect
+        // to cut gets a deeper update, which offsets the smaller scale
+        const int surprise = !IsCap(move) && move != hashMove && !killerOrCounter && history < 0;
         UpdateHistories(ss,
                         thread,
                         move,
-                        depth + (bestScore > beta + HIST_BETA_MARGIN),
+                        depth + (bestScore > beta + HIST_BETA_MARGIN) + surprise,
+                        IsCap(move) ? 1024 : HIST_QUIET_CUTOFF_SCALE,
                         quiets,
                         numQuiets,
                         captures,
@@ -1093,7 +1097,7 @@ static Score Quiesce(Score alpha, Score beta, Depth depth, ThreadData* thread, S
 
       // failed high
       if (alpha >= beta) {
-        UpdateHistories(ss, thread, move, 1, quiets, numQuiets, captures, numCaptures);
+        UpdateHistories(ss, thread, move, 1, 1024, quiets, numQuiets, captures, numCaptures);
         break;
       }
     }
