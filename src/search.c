@@ -946,10 +946,12 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
       // we're failing high
       if (alpha >= beta) {
+        // a quiet the ordering did not expect to cut gets a deeper update
+        const int surprise = !IsCap(move) && move != hashMove && !killerOrCounter && history < 0;
         UpdateHistories(ss,
                         thread,
                         move,
-                        depth + (bestScore > beta + HIST_BETA_MARGIN),
+                        depth + (bestScore > beta + HIST_BETA_MARGIN) + surprise,
                         quiets,
                         numQuiets,
                         captures,
