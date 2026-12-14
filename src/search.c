@@ -835,6 +835,8 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       }
     }
 
+    ss->moveCount = legalMoves;
+    ss->histScore = history;
     PlayMove(thread, ss, move);
 
     // apply extensions
@@ -970,6 +972,18 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
   HashBound bound = bestScore >= beta ? BOUND_LOWER : bestScore <= origAlpha ? BOUND_UPPER : BOUND_EXACT;
   if (!ss->skip && !(isRoot && thread->multiPV > 0))
     TTPut(tt, board->zobrist, depth, bestScore, bound, bestMove, ss->ply, rawEval, ttPv);
+
+  // no move beat alpha: the parent's quiet move was a good one, reward it by how surprising the fail low is
+  Move prior = (ss - 1)->move;
+  if (bound == BOUND_UPPER && !ss->skip && !isRoot && prior && !IsCap(prior) && !IsPromo(prior) &&
+      !LoadRlx(Threads.stop)) {
+    int scale = -235 - (ss - 1)->histScore / 109 + Min(59 * depth, 431) + 200 * ((ss - 1)->moveCount > 8);
+    scale += 152 * (!inCheck && bestScore <= ss->staticEval - 58);
+    scale += 153 * ((ss - 1)->staticEval != EVAL_UNKNOWN && bestScore <= -(ss - 1)->staticEval - 33);
+
+    if (scale > 0)
+      UpdateCH(ss - 1, prior, Min(HIST_BONUS_MAX, HistoryBonus(depth) * scale / 256));
+  }
 
   if (!inCheck && !IsCap(bestMove) && (bound & (bestScore >= ss->staticEval ? BOUND_LOWER : BOUND_UPPER))) {
     UpdateCorrection(ss->staticEval, bestScore, depth, board);

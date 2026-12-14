@@ -27,6 +27,8 @@ typedef struct {
   Score staticEval;
   int de;
   Depth reduction;
+  int moveCount;
+  int histScore;
   PieceTo* ch;
   PieceTo* cont;
   Move move, skip;
