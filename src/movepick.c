@@ -51,6 +51,19 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
   const BitBoard rookThreats  = minorThreats | board->threatenedBy[ROOK];
   const BitBoard threats[3]   = {pawnThreats, minorThreats, rookThreats};
 
+  // squares from which each piece type gives a direct check
+  BitBoard checkSquares[6] = {0};
+  if (type == ST_QUIET || type == ST_EVASION_QT) {
+    const Square kingSq = LSB(PieceBB(board, KING, !board->stm));
+    const BitBoard occ  = OccBB(board, BOTH);
+
+    checkSquares[PAWN]   = GetPawnAttacks(kingSq, !board->stm);
+    checkSquares[KNIGHT] = GetKnightAttacks(kingSq);
+    checkSquares[BISHOP] = GetBishopAttacks(kingSq, occ);
+    checkSquares[ROOK]   = GetRookAttacks(kingSq, occ);
+    checkSquares[QUEEN]  = checkSquares[BISHOP] | checkSquares[ROOK];
+  }
+
   while (current < picker->end) {
     const Move move          = current->move;
     const Square from        = From(move);
@@ -74,6 +87,17 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
           current->score += MO_THREAT_FROM;
         if (GetBit(danger, to))
           current->score -= MO_THREAT_TO;
+      }
+
+      // a safe check that also attacks a piece
+      if (GetBit(checkSquares[pt], to)) {
+        const BitBoard occ     = OccBB(board, BOTH) ^ Bit(from);
+        const BitBoard attacks = pt == PAWN ? GetPawnAttacks(to, board->stm) : GetPieceAttacks(to, occ, pt);
+        const BitBoard targets =
+          OccBB(board, !board->stm) & ~PieceBB(board, PAWN, !board->stm) & ~PieceBB(board, KING, !board->stm);
+
+        if ((attacks & targets) && SEE(board, move, 0))
+          current->score += MO_SAFE_CHECK;
       }
     } else if (type == ST_CAPTURE)
       current->score =
