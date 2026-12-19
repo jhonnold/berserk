@@ -127,6 +127,7 @@
   INT(MO_CH6, 16, 0, 32)                         \
   INT(MO_THREAT_FROM, 13117, 0, 26234)           \
   INT(MO_THREAT_TO, 16670, 0, 33340)             \
+  INT(MO_SAFE_CHECK, 32768, 0, 65536)            \
   INT(MO_CAPHIST, 20, 0, 40)                     \
   INT(MO_GOOD_CAPTURE, 43, 0, 86)
 
