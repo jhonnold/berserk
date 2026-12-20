@@ -52,6 +52,7 @@ void UpdateHistories(SearchStack* ss,
     // by Alayan in Ethereal
     if (nQ > 1 || depth > HIST_UPDATE_DEPTH) {
       AddHistoryHeuristic(&HH(thread, stm, bestMove, board->threatened), inc);
+      AddHistoryHeuristic(&PH(thread, board, bestMove), inc);
       UpdateCH(ss, bestMove, inc);
     }
   } else {
@@ -73,6 +74,7 @@ void UpdateHistories(SearchStack* ss,
         continue;
 
       AddHistoryHeuristic(&HH(thread, stm, m, board->threatened), malus);
+      AddHistoryHeuristic(&PH(thread, board, m), malus);
       UpdateCH(ss, m, malus);
     }
   }

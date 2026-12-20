@@ -23,6 +23,9 @@
 #define MAX_SEARCH_PLY 201 // effective max depth 250
 #define MAX_MOVES      128
 
+// pawn structure history buckets per thread (power of two)
+#define PAWN_HISTORY_SIZE 1024
+
 typedef uint64_t BitBoard;
 typedef uint64_t Key; // zobrist hash
 typedef uint32_t Move;

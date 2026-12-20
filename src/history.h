@@ -39,6 +39,7 @@ typedef struct {
 
 #define HH(t, stm, m, threats) ((t)->hh[stm][!GetBit(threats, From(m))][!GetBit(threats, To(m))][FromTo(m)])
 #define TH(t, p, e, d, c)      ((t)->caph[p][e][d][c])
+#define PH(t, b, m)            ((t)->ph[(b)->pawnZobrist & (PAWN_HISTORY_SIZE - 1)][Moving(m)][To(m)])
 
 INLINE int GetQuietHistory(SearchStack* ss, ThreadData* thread, Move move) {
   return (int) HH(thread, thread->board.stm, move, thread->board.threatened) + //
