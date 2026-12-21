@@ -25,6 +25,8 @@
 
 // pawn structure history buckets per thread (power of two)
 #define PAWN_HISTORY_SIZE 1024
+// starting value of an entry not yet updated in its pawn structure
+#define PAWN_HISTORY_FILL -2048
 
 typedef uint64_t BitBoard;
 typedef uint64_t Key; // zobrist hash
