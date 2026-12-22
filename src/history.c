@@ -51,8 +51,8 @@ void UpdateHistories(SearchStack* ss,
     // wasn't trivial. This idea was first thought of
     // by Alayan in Ethereal
     if (nQ > 1 || depth > HIST_UPDATE_DEPTH) {
-      AddHistoryHeuristic(&HH(thread, stm, bestMove, board->threatened), inc);
-      UpdateCH(ss, bestMove, inc);
+      AddHistoryHeuristic(&HH(thread, stm, bestMove, board->threatened), 2 * inc);
+      UpdateCH(ss, bestMove, 3 * inc);
     }
   } else {
     Piece piece        = Moving(bestMove);
@@ -72,8 +72,8 @@ void UpdateHistories(SearchStack* ss,
       if (m == bestMove)
         continue;
 
-      AddHistoryHeuristic(&HH(thread, stm, m, board->threatened), malus);
-      UpdateCH(ss, m, malus);
+      AddHistoryHeuristic(&HH(thread, stm, m, board->threatened), -2 * inc);
+      UpdateCH(ss, m, 2 * malus);
     }
   }
 
