@@ -109,7 +109,7 @@
   INT(HIST_BONUS_BASE, -98, -196, 196)           \
   INT(HIST_BONUS_MAX, 1457, 0, 2914)             \
   INT(HIST_MALUS_SCALE, 40, 0, 80)               \
-  INT(HIST_CAPTURE_MALUS, 128, 0, 256)           \
+  INT(HIST_CAPTURE_MALUS, 256, 0, 512)           \
   INT(HIST_UPDATE_DEPTH, 6, 0, 12)               \
   INT(CORR_UPDATE, 3, 0, 6)                      \
   INT(CONT_CORR_UPDATE, 4, 0, 8)                 \
