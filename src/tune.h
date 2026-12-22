@@ -73,6 +73,7 @@
   INT(PROBCUT_DEPTH, 6, 0, 12)                   \
   INT(PROBCUT_MARGIN, 185, 0, 370)               \
   INT(LMR_HISTORY, 5768, 0, 11536)               \
+  INT(LMR_PAWN_HISTORY, 11536, 0, 23072)         \
   INT(LMR_NOISY_HASH, 1194, 0, 2388)             \
   INT(LMR_NOT_PV, 1354, 0, 2708)                 \
   INT(LMR_NOT_IMPROVING, 1387, 0, 2774)          \
@@ -121,7 +122,6 @@
                                                  \
   /* move ordering */                            \
   INT(MO_HH, 22, 0, 44)                          \
-  INT(MO_PH, 22, 0, 44)                          \
   INT(MO_CH1, 39, 0, 78)                         \
   INT(MO_CH2, 39, 0, 78)                         \
   INT(MO_CH4, 25, 0, 50)                         \

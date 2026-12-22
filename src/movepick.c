@@ -64,8 +64,7 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
                         (int) (*(ss - 1)->ch)[pc][to] * MO_CH1 +                        //
                         (int) (*(ss - 2)->ch)[pc][to] * MO_CH2 +                        //
                         (int) (*(ss - 4)->ch)[pc][to] * MO_CH4 +                        //
-                        (int) (*(ss - 6)->ch)[pc][to] * MO_CH6 +                        //
-                        (int) PH(thread, board, move) * MO_PH) /
+                        (int) (*(ss - 6)->ch)[pc][to] * MO_CH6) /
                        16;
 
       if (pt != PAWN && pt != KING) {

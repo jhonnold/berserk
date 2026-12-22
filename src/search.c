@@ -757,7 +757,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
     // reduction in 1/1024 plies
     int R = LMR[IsCap(move) || PromoPT(move) == QUEEN][Min(depth, 63)][Min(legalMoves, 63)];
-    R -= LMR_HISTORY * history / 65536;                           // adjust reduction based on historical score
+    R -= LMR_HISTORY * history / 65536; // adjust reduction based on historical score
+    if (!IsCap(move))
+      R -= LMR_PAWN_HISTORY * Max(-4096, Min(4096, PH(thread, board, move))) / 65536;
     R += LMR_NOISY_HASH * (IsCap(hashMove) || IsPromo(hashMove)); // increase reduction if hash move is noisy
 
     if (bestScore > -TB_WIN_BOUND) {
