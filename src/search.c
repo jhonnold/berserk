@@ -793,6 +793,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     else if (IsCap(move) && numCaptures < 32)
       captures[numCaptures++] = move;
 
+    // taken before the move is made: the re-search update below runs on the child position
+    int16_t* pawnHistory = IsCap(move) ? NULL : &PH(thread, board, move);
+
     // singular extension
     // if one move is better than all the rest, then we consider this singular
     // and look at it more (extend). Singular is determined by checking all
@@ -889,6 +892,8 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
         int bonus = score <= alpha ? -HistoryBonus(newDepth - 1) : score >= beta ? HistoryBonus(newDepth - 1) : 0;
         UpdateCH(ss, move, bonus);
+        if (pawnHistory)
+          AddHistoryHeuristic(pawnHistory, bonus);
       }
     } else if (!isPV || playedMoves > 1) {
       score = -Negamax(-alpha - 1, -alpha, newDepth - 1, !cutnode, thread, &childPv, ss + 1);
