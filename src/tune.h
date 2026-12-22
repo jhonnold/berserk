@@ -121,7 +121,7 @@
                                                  \
   /* move ordering */                            \
   INT(MO_HH, 22, 0, 44)                          \
-  INT(MO_PH, 22, 0, 44)                          \
+  INT(MO_PH, 88, 0, 176)                         \
   INT(MO_CH1, 39, 0, 78)                         \
   INT(MO_CH2, 39, 0, 78)                         \
   INT(MO_CH4, 25, 0, 50)                         \
