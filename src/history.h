@@ -50,11 +50,11 @@ INLINE int GetQuietHistory(SearchStack* ss, ThreadData* thread, Move move) {
 INLINE int GetCaptureHistory(ThreadData* thread, Move move) {
   Board* board = &thread->board;
 
-  return TH(thread,
-            Moving(move),
-            To(move),
-            !GetBit(board->threatened, To(move)),
-            IsEP(move) ? PAWN : TypeOf(board->squares[To(move)]));
+  return HIST_CAPTURE_OFFSET + TH(thread,
+                                  Moving(move),
+                                  To(move),
+                                  !GetBit(board->threatened, To(move)),
+                                  IsEP(move) ? PAWN : TypeOf(board->squares[To(move)]));
 }
 
 INLINE int GetHistory(SearchStack* ss, ThreadData* thread, Move move) {
