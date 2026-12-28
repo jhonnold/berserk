@@ -42,12 +42,24 @@ SAME_OFFSET(nullply, nullply);
 SAME_OFFSET(zobrist, zobrist);
 SAME_OFFSET(pawnZobrist, pawnZobrist);
 SAME_OFFSET(nonPawnZobrist, nonPawnZobrist);
+SAME_OFFSET(minorZobrist, minorZobrist);
+SAME_OFFSET(majorZobrist, majorZobrist);
 SAME_OFFSET(checkers, checkers);
 SAME_OFFSET(pinned, pinned);
 SAME_OFFSET(threatened, threatened);
 SAME_OFFSET(threatenedBy, threatenedBy);
 SAME_OFFSET(stm, capture);
 #undef SAME_OFFSET
+
+// The minor and major keys both hold the kings
+INLINE void UpdatePieceKeys(Board* board, Piece piece, Key key) {
+  const PieceType pt = TypeOf(piece);
+
+  if (pt >= ROOK)
+    board->majorZobrist ^= key;
+  if (pt != ROOK && pt != QUEEN)
+    board->minorZobrist ^= key;
+}
 
 // reset the board to an empty state
 static void ClearBoard(Board* board) {
@@ -62,6 +74,7 @@ static void ClearBoard(Board* board) {
   board->zobrist               = 0ULL;
   board->pawnZobrist           = 0ULL;
   board->nonPawnZobrist[WHITE] = board->nonPawnZobrist[BLACK] = 0ULL;
+  board->minorZobrist = board->majorZobrist = 0ULL;
 
   board->stm  = WHITE;
   board->xstm = BLACK;
@@ -241,6 +254,8 @@ void ParseFen(const char* fen, Board* board) {
   board->pawnZobrist           = PawnZobrist(board);
   board->nonPawnZobrist[WHITE] = NonPawnZobrist(board, WHITE);
   board->nonPawnZobrist[BLACK] = NonPawnZobrist(board, BLACK);
+  board->minorZobrist          = MinorZobrist(board);
+  board->majorZobrist          = MajorZobrist(board);
 }
 
 void BoardToFen(char* fen, Board* board) {
@@ -369,8 +384,11 @@ void MakeMoveUpdate(Move move, Board* board, Bool update) {
   board->zobrist ^= ZOBRIST_PIECES[piece][from] ^ ZOBRIST_PIECES[piece][to];
   if (TypeOf(piece) == PAWN)
     board->pawnZobrist ^= ZOBRIST_PIECES[piece][from] ^ ZOBRIST_PIECES[piece][to];
-  else
-    board->nonPawnZobrist[stm] ^= ZOBRIST_PIECES[piece][from] ^ ZOBRIST_PIECES[piece][to];
+  else {
+    const Key key = ZOBRIST_PIECES[piece][from] ^ ZOBRIST_PIECES[piece][to];
+    board->nonPawnZobrist[stm] ^= key;
+    UpdatePieceKeys(board, piece, key);
+  }
 
   // each piece leaves before the next arrives, so lines through its square are open
   if (IsCas(move)) {
@@ -389,6 +407,7 @@ void MakeMoveUpdate(Move move, Board* board, Bool update) {
 
     board->zobrist ^= ZOBRIST_PIECES[rook][rookFrom] ^ ZOBRIST_PIECES[rook][rookTo];
     board->nonPawnZobrist[stm] ^= ZOBRIST_PIECES[rook][rookFrom] ^ ZOBRIST_PIECES[rook][rookTo];
+    board->majorZobrist ^= ZOBRIST_PIECES[rook][rookFrom] ^ ZOBRIST_PIECES[rook][rookTo];
   } else {
     const Piece placed = IsPromo(move) ? PromoPiece(move, stm) : piece;
 
@@ -411,8 +430,10 @@ void MakeMoveUpdate(Move move, Board* board, Bool update) {
       board->zobrist ^= ZOBRIST_PIECES[captured][capSq];
       if (TypeOf(captured) == PAWN)
         board->pawnZobrist ^= ZOBRIST_PIECES[captured][capSq];
-      else
+      else {
         board->nonPawnZobrist[stm ^ 1] ^= ZOBRIST_PIECES[captured][capSq];
+        UpdatePieceKeys(board, captured, ZOBRIST_PIECES[captured][capSq]);
+      }
 
       board->piecesCounts -= PieceCount(captured);
       board->phase -= PHASE_VALUES[TypeOf(captured)];
@@ -448,6 +469,7 @@ void MakeMoveUpdate(Move move, Board* board, Bool update) {
       board->zobrist ^= ZOBRIST_PIECES[piece][to] ^ ZOBRIST_PIECES[promoted][to];
       board->pawnZobrist ^= ZOBRIST_PIECES[piece][to];
       board->nonPawnZobrist[stm] ^= ZOBRIST_PIECES[promoted][to];
+      UpdatePieceKeys(board, promoted, ZOBRIST_PIECES[promoted][to]);
       board->piecesCounts += PieceCount(promoted) - PieceCount(piece);
       board->phase += PHASE_VALUES[TypeOf(promoted)];
     }
@@ -463,6 +485,8 @@ void MakeMoveUpdate(Move move, Board* board, Bool update) {
   board->pawnZobrist ^= ZOBRIST_SIDE_KEY;
   board->nonPawnZobrist[WHITE] ^= ZOBRIST_SIDE_KEY;
   board->nonPawnZobrist[BLACK] ^= ZOBRIST_SIDE_KEY;
+  board->minorZobrist ^= ZOBRIST_SIDE_KEY;
+  board->majorZobrist ^= ZOBRIST_SIDE_KEY;
 
   // special pieces must be loaded after the stm has changed
   // this is because the new stm to move will be the one in check
@@ -559,6 +583,8 @@ void MakeNullMove(Board* board) {
   board->pawnZobrist ^= ZOBRIST_SIDE_KEY;
   board->nonPawnZobrist[WHITE] ^= ZOBRIST_SIDE_KEY;
   board->nonPawnZobrist[BLACK] ^= ZOBRIST_SIDE_KEY;
+  board->minorZobrist ^= ZOBRIST_SIDE_KEY;
+  board->majorZobrist ^= ZOBRIST_SIDE_KEY;
 
   board->histPly++;
   board->stm = board->xstm;

@@ -31,6 +31,8 @@ void InitZobristKeys(void);
 Key Zobrist(Board* board);
 Key PawnZobrist(Board* board);
 Key NonPawnZobrist(Board* board, Color color);
+Key MinorZobrist(Board* board);
+Key MajorZobrist(Board* board);
 
 INLINE Key KeyAfter(Board* board, const Move move) {
   if (!move)

@@ -116,6 +116,8 @@
   INT(CONT_CORR_MAX, 3654, 0, 7308)              \
   INT(CORR_PAWN, 29, 0, 58)                      \
   INT(CORR_NON_PAWN, 34, 0, 68)                  \
+  INT(CORR_MINOR, 10, 0, 20)                     \
+  INT(CORR_MAJOR, 14, 0, 28)                     \
   INT(CORR_CONT1, 17, 0, 34)                     \
   INT(CORR_CONT2, 38, 0, 76)                     \
                                                  \

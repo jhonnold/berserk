@@ -101,6 +101,9 @@ void UpdateCorrection(Score raw, Score real, Depth depth, Board* board) {
   AddHistoryHeuristic(whiteCorrection, correction);
   int16_t* blackCorrection = &Correction.nonPawn[BLACK][board->nonPawnZobrist[BLACK] & CORRECTION_MASK];
   AddHistoryHeuristic(blackCorrection, correction);
+
+  AddHistoryHeuristic(&Correction.minor[board->minorZobrist & CORRECTION_MASK], correction);
+  AddHistoryHeuristic(&Correction.major[board->majorZobrist & CORRECTION_MASK], correction);
 }
 
 void UpdateContCorrection(Score raw, Score real, Depth depth, SearchStack* ss) {
@@ -127,4 +130,6 @@ void CorrectionClearPart(int idx, int count) {
   memset(Correction.pawn + begin, 0, bytes);
   memset(Correction.nonPawn[WHITE] + begin, 0, bytes);
   memset(Correction.nonPawn[BLACK] + begin, 0, bytes);
+  memset(Correction.minor + begin, 0, bytes);
+  memset(Correction.major + begin, 0, bytes);
 }

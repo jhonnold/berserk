@@ -91,3 +91,38 @@ Key NonPawnZobrist(Board* board, Color color) {
 
   return hash;
 }
+
+// Generate a minor piece Zobrist key, kings included, for both colors
+Key MinorZobrist(Board* board) {
+  Key hash = 0ULL;
+
+  for (Piece piece = WHITE_KNIGHT; piece <= BLACK_KING; piece++) {
+    if (TypeOf(piece) == ROOK || TypeOf(piece) == QUEEN)
+      continue;
+
+    BitBoard pcs = board->pieces[piece];
+    while (pcs)
+      hash ^= ZOBRIST_PIECES[piece][PopLSB(&pcs)];
+  }
+
+  if (board->stm)
+    hash ^= ZOBRIST_SIDE_KEY;
+
+  return hash;
+}
+
+// Generate a major piece Zobrist key, kings included, for both colors
+Key MajorZobrist(Board* board) {
+  Key hash = 0ULL;
+
+  for (Piece piece = WHITE_ROOK; piece <= BLACK_KING; piece++) {
+    BitBoard pcs = board->pieces[piece];
+    while (pcs)
+      hash ^= ZOBRIST_PIECES[piece][PopLSB(&pcs)];
+  }
+
+  if (board->stm)
+    hash ^= ZOBRIST_SIDE_KEY;
+
+  return hash;
+}

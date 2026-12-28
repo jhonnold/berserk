@@ -28,6 +28,8 @@ typedef struct {
   Key zobrist;
   Key pawnZobrist;
   Key nonPawnZobrist[2];
+  Key minorZobrist;
+  Key majorZobrist;
   BitBoard checkers;
   BitBoard pinned;
   BitBoard threatened;
@@ -46,6 +48,8 @@ struct Board {
   Key zobrist;           // zobrist hash of the position
   Key pawnZobrist;       // pawn zobrist hash of the position (pawns + stm)
   Key nonPawnZobrist[2]; // per color non-pawn zobrist hash (pieces + stm)
+  Key minorZobrist;      // minor piece zobrist hash (knights + bishops + kings + stm)
+  Key majorZobrist;      // major piece zobrist hash (rooks + queens + kings + stm)
 
   BitBoard checkers; // checking piece squares
   BitBoard pinned;   // pinned pieces

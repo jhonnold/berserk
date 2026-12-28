@@ -29,10 +29,12 @@
 // correction history entries, shared across all threads
 #define CORRECTION_SIZE 131072
 
-// pawn and non-pawn correction histories, shared by all threads
+// pawn, non-pawn, minor and major correction histories, shared by all threads
 typedef struct {
   int16_t pawn[CORRECTION_SIZE] ALIGN;
   int16_t nonPawn[2][CORRECTION_SIZE] ALIGN;
+  int16_t minor[CORRECTION_SIZE] ALIGN;
+  int16_t major[CORRECTION_SIZE] ALIGN;
 } CorrectionHistory;
 
 #define CORRECTION_MASK (CORRECTION_SIZE - 1)
@@ -97,10 +99,14 @@ INLINE Score GetCorrectionScore(Board* board, SearchStack* ss) {
   const int pawn  = Correction.pawn[board->pawnZobrist & CORRECTION_MASK];
   const int white = Correction.nonPawn[WHITE][board->nonPawnZobrist[WHITE] & CORRECTION_MASK];
   const int black = Correction.nonPawn[BLACK][board->nonPawnZobrist[BLACK] & CORRECTION_MASK];
+  const int minor = Correction.minor[board->minorZobrist & CORRECTION_MASK];
+  const int major = Correction.major[board->majorZobrist & CORRECTION_MASK];
   const int cont1 = (*(ss - 3)->cont)[Moving((ss - 1)->move)][To((ss - 1)->move)];
   const int cont2 = (*(ss - 2)->cont)[Moving((ss - 1)->move)][To((ss - 1)->move)];
 
-  return (CORR_PAWN * pawn + CORR_NON_PAWN * (white + black) + CORR_CONT1 * cont1 + CORR_CONT2 * cont2) / 8192;
+  return (CORR_PAWN * pawn + CORR_NON_PAWN * (white + black) + CORR_MINOR * minor + CORR_MAJOR * major +
+          CORR_CONT1 * cont1 + CORR_CONT2 * cont2) /
+         8192;
 }
 
 void UpdateHistories(SearchStack* ss,
