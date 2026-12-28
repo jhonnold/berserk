@@ -841,7 +841,7 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     Depth newDepth = depth + extension;
 
     // Late move reductions
-    if (depth > 1 && legalMoves > 1 && !(isPV && IsCap(move))) {
+    if (depth > 1 && legalMoves > 1) {
       // increase reduction on non-pv
       if (!ttPv)
         R += LMR_NOT_PV + LMR_NOT_PV_NOISY * (IsCap(move) || PromoPT(move) == QUEEN);
