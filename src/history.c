@@ -78,6 +78,8 @@ void UpdateHistories(SearchStack* ss,
   }
 
   // Update captures
+  const int captureMalus = -inc * HIST_CAPTURE_MALUS / 64;
+
   for (int i = 0; i < nC; i++) {
     Move m = captures[i];
     if (m == bestMove)
@@ -88,7 +90,7 @@ void UpdateHistories(SearchStack* ss,
     int defended       = !GetBit(board->threatened, to);
     PieceType captured = IsEP(m) ? PAWN : TypeOf(board->squares[to]);
 
-    AddHistoryHeuristic(&TH(thread, piece, to, defended, captured), -inc);
+    AddHistoryHeuristic(&TH(thread, piece, to, defended, captured), captureMalus);
   }
 }
 
