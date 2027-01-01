@@ -972,6 +972,28 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       if (OT_LMR_CORRECTION_SIGN)
         R -= 3 * Max(-128, Min(128, ss->staticEval - rawEval));
 
+      // the child's static eval, when the TT has it, says what this quiet does to ours. Quiets with an entry mostly
+      // failed before, so it takes a gain of 20 to reduce one less
+      if (MO3_LMR_CHILD_EVAL && !IsCap(move) && !inCheck && !board->checkers) {
+        Bool childHit, childTTPv = 0;
+        Move reply;
+        Score childScore, childEval;
+        Depth childDepth;
+        HashBound childBound;
+        TTProbe(board->zobrist,
+                ss->ply + 1,
+                &childHit,
+                &reply,
+                &childScore,
+                &childEval,
+                &childDepth,
+                &childBound,
+                &childTTPv);
+
+        if (childHit && childEval != EVAL_UNKNOWN)
+          R -= 4 * MO3_LMR_CHILD_EVAL * Max(-200, Min(200, -childEval - ss->staticEval - 20));
+      }
+
       // reduce these special quiets less
       if (killerOrCounter)
         R -= LMR_KILLER;
