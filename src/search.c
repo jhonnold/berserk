@@ -400,6 +400,7 @@ void Search(ThreadData* thread) {
   Bool mainThread = !thread->idx;
 
   thread->depth          = 0;
+  thread->leadAge        = 0;
   thread->completedDepth = 0;
   ResetAccumulator(board->accumulators, board, WHITE);
   ResetAccumulator(board->accumulators, board, BLACK);
@@ -412,6 +413,7 @@ void Search(ThreadData* thread) {
   Score lastScore       = 0;
   Score volatility      = 0; // running mean of the score's change from one iteration to the next
   Score lastDelta       = 0; // window size at the end of the last iteration
+  Score acceptLow       = 0; // extra room below the score after an iteration that ended on a fail high
 
   enum {
     searchOffset = 6
@@ -450,8 +452,14 @@ void Search(ThreadData* thread) {
                 OT_ASP_SWING * abs(thread->rootMoves[thread->multiPV].previousScore - score);
         if (OT2_ASP_PERSIST)
           delta = Max(delta, OT2_ASP_PERSIST * lastDelta / 8);
-        alpha = Max(score - delta, -CHECKMATE);
-        beta  = Min(score + delta, CHECKMATE);
+        // one in three iterations after an accepted fail high fails low, against one in five after an exact score
+        alpha     = Max(score - delta - acceptLow, -CHECKMATE);
+        acceptLow = 0;
+        beta      = Min(score + delta, CHECKMATE);
+
+        // a fail high of the leading move ends the iteration, so a low upper edge costs nothing
+        if (OT3_ACCEPT_TIGHT)
+          beta = Min(beta, score + OT3_ACCEPT_TIGHT);
       }
 
       while (1) {
@@ -477,18 +485,22 @@ void Search(ThreadData* thread) {
 
         if (score <= alpha) {
           // adjust beta downward when failing low
-          beta  = (alpha + beta) / 2;
-          alpha = Max(alpha - delta, -CHECKMATE);
+          beta = (alpha + beta) / 2;
+          // a second fail low costs a search of every root move, so go down further at once
+          alpha = Max(alpha - delta * (1 + OT3_ASP_LOW_STEP), -CHECKMATE);
 
-          searchDepth = thread->depth;
+          // as after a fail high, a ply less: another root move takes over in one of nine of these re-searches
+          searchDepth = thread->depth - OT3_LOW_DEPTH;
           if (mainThread)
             Threads.stopOnPonderHit = 0;
         } else if (score >= beta) {
           // the move that led before is better than expected at full depth: nothing to decide, so the next
-          // iteration starts around the new score
-          if (OT2_ASP_ACCEPT && searchDepth == thread->depth && abs(score) < TB_WIN_BOUND &&
-              thread->rootMoves[thread->multiPV].move == lead) {
+          // iteration starts around the new score. With OT3_ACCEPT_ANY whichever move it is: it is searched first then
+          if ((OT3_ACCEPT_ANY || ((OT2_ASP_ACCEPT || OT3_ACCEPT_TIGHT || OT3_ACCEPT_LOW) &&
+                                  thread->rootMoves[thread->multiPV].move == lead)) &&
+              searchDepth == thread->depth && abs(score) < TB_WIN_BOUND) {
             thread->rootMoves[thread->multiPV].avgScore = score;
+            acceptLow                                   = OT3_ACCEPT_LOW;
             break;
           }
 
@@ -508,6 +520,7 @@ void Search(ThreadData* thread) {
         break;
 
       SortRootMoves(thread, 0);
+      thread->leadAge = thread->rootMoves[thread->multiPV].move == lead ? thread->leadAge + 1 : 0;
 
       if (OT2_ASP_PERSIST && thread->depth >= 5)
         lastDelta = delta;
@@ -1159,6 +1172,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       // increase reduction at expected all nodes when a deeper search already gave an upper bound
       if (OT_LMR_TT_UPPER && !isPV && !cutnode && ttDepth > depth && ttBound == BOUND_UPPER)
         R += 512;
+
+      // reduce the other root moves more the longer the same move has led
+      if (OT3_ROOT_STABLE && isRoot)
+        R += 16 * OT3_ROOT_STABLE * Min(8, thread->leadAge);
 
       // prevent dropping into QS, extending, or reducing all extensions
       R             = Min(newDepth, Max(ReductionPlies(R), 1));
