@@ -692,11 +692,14 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       rfpImproving   = Min(250, Max(-100, 2 * gain - 20));
     }
 
+    // a correction that raised the eval does not count for RFP, or counts against it
+    const int rfpRaised = PR2_RFP_RAW * Max(0, ss->staticEval - rawEval);
+
     // Reverse Futility Pruning
     // i.e. the static eval is so far above beta we prune
     if (depth <= RFP_DEPTH && !ss->skip && eval < TB_WIN_BOUND && eval >= beta &&
         eval - RFP_MARGIN * depth + rfpImproving * !opponentHasEasyCapture + RFP_DECLINING * opponentDeclining +
-            rfpParent + rfpNode + rfpCorrection >=
+            rfpParent + rfpNode + rfpCorrection - rfpRaised >=
           beta &&
         (!hashMove || GetHistory(ss, thread, hashMove) > RFP_HISTORY))
       return (eval + beta) / 2;
