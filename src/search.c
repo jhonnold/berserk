@@ -484,6 +484,12 @@ void Search(ThreadData* thread) {
           if (mainThread)
             Threads.stopOnPonderHit = 0;
         } else if (score >= beta) {
+          // whichever move beats the window at full depth, the next iteration searches it first and around its score
+          if (OT3_ACCEPT_ANY && searchDepth == thread->depth && abs(score) < TB_WIN_BOUND) {
+            thread->rootMoves[thread->multiPV].avgScore = score;
+            break;
+          }
+
           // the move that led before is better than expected at full depth: nothing to decide, so the next
           // iteration starts around the new score
           if (OT2_ASP_ACCEPT && searchDepth == thread->depth && abs(score) < TB_WIN_BOUND &&
