@@ -378,6 +378,8 @@ void Search(ThreadData* thread) {
   Score scores[MAX_SEARCH_PLY];
   int searchStability   = 0;
   Move previousBestMove = NULL_MOVE;
+  Score lastScore       = 0;
+  Score volatility      = 0; // running mean of the score's change from one iteration to the next
 
   enum {
     searchOffset = 6
@@ -411,7 +413,8 @@ void Search(ThreadData* thread) {
 
       // One at depth 5 or later, start search at a reduced window
       if (thread->depth >= 5) {
-        delta = ASP_DELTA + OT_ASP_SWING * abs(thread->rootMoves[thread->multiPV].previousScore - score);
+        delta = (OT2_ASP_VOLATILITY ? 4 + OT2_ASP_VOLATILITY * volatility / 4 : ASP_DELTA) +
+                OT_ASP_SWING * abs(thread->rootMoves[thread->multiPV].previousScore - score);
         alpha = Max(score - delta, -CHECKMATE);
         beta  = Min(score + delta, CHECKMATE);
       }
@@ -471,6 +474,13 @@ void Search(ThreadData* thread) {
       break;
 
     thread->completedDepth = thread->depth;
+
+    if (OT2_ASP_VOLATILITY) {
+      const Score newScore = thread->rootMoves[0].score;
+      if (thread->depth > 1)
+        volatility = (2 * volatility + Min(200, abs(newScore - lastScore)) + 1) / 3;
+      lastScore = newScore;
+    }
 
     if (!mainThread)
       continue;
