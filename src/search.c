@@ -378,6 +378,7 @@ void Search(ThreadData* thread) {
   Score scores[MAX_SEARCH_PLY];
   int searchStability   = 0;
   Move previousBestMove = NULL_MOVE;
+  Score lastDelta       = 0; // window size at the end of the last iteration
 
   enum {
     searchOffset = 6
@@ -412,6 +413,8 @@ void Search(ThreadData* thread) {
       // One at depth 5 or later, start search at a reduced window
       if (thread->depth >= 5) {
         delta = ASP_DELTA + OT_ASP_SWING * abs(thread->rootMoves[thread->multiPV].previousScore - score);
+        if (OT2_ASP_PERSIST)
+          delta = Max(delta, OT2_ASP_PERSIST * lastDelta / 8);
         alpha = Max(score - delta, -CHECKMATE);
         beta  = Min(score + delta, CHECKMATE);
       }
@@ -461,6 +464,9 @@ void Search(ThreadData* thread) {
         break;
 
       SortRootMoves(thread, 0);
+
+      if (OT2_ASP_PERSIST && thread->depth >= 5)
+        lastDelta = delta;
 
       // Print if final multipv or time elapsed
       if (mainThread && !MINIMAL && (thread->multiPV + 1 == Limits.multiPV || GetTimeMS() - Limits.start >= 2500))
