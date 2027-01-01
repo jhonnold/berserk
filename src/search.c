@@ -676,6 +676,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     if ((ss - 1)->reduction >= 1 + NP_HIND_RED && depth >= 2 && ss->staticEval + (ss - 1)->staticEval > DECLINE_MARGIN)
       depth -= 1 + (NP_HIND_RED && (ss - 1)->reduction >= 3 && depth >= 6);
 
+    // an expected all node far below alpha and not improving fails low in 93% of the cases, a ply less shows it too
+    if (OT2_NODE_ALL_DEPTH && !cutnode && depth >= 5 && !improving && !ss->skip && alpha - ss->staticEval >= 200)
+      depth--;
+
     // RFP errs most below a move the parent did not reduce and least below one it reduced a lot
     const int rfpParent = NP_RFP_PARENT ? 60 * Min(Max((ss - 1)->reduction, 1), 5) - 120 : 0;
 
