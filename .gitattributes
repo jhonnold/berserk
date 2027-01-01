@@ -3,3 +3,5 @@
 *.h text eol=lf
 *.csv text eol=lf
 makefile text eol=lf
+# every branch appends its own line
+src/arena.def merge=union

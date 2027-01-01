@@ -16,6 +16,7 @@
 
 #include "search.h"
 
+#include <inttypes.h>
 #include <math.h>
 #include <pthread.h>
 #include <stddef.h>
@@ -85,6 +86,15 @@ void InitPruningAndReductionTables(void) {
   }
 }
 
+// Milliseconds spent on this move, on a clock of searched nodes when NodeTime is set
+INLINE long Elapsed(void) {
+#ifdef SPSA
+  if (NODE_TIME)
+    return NodesSearched() / NODE_TIME;
+#endif
+  return GetTimeMS() - Limits.start;
+}
+
 INLINE Bool CheckLimits(ThreadData* thread) {
   if (--thread->calls > 0)
     return 0;
@@ -93,7 +103,7 @@ INLINE Bool CheckLimits(ThreadData* thread) {
   if (Threads.ponder)
     return 0;
 
-  long elapsed = GetTimeMS() - Limits.start;
+  long elapsed = Elapsed();
   if ((Limits.timeset && elapsed >= Limits.max) || //
       (Limits.nodes && NodesSearched() >= Limits.nodes)) {
     Threads.stop = 1;
@@ -342,6 +352,11 @@ void MainSearch(void) {
     UndoMove(bestMove, board);
   }
 
+#ifdef SPSA
+  // the last info line counts the nodes of completed iterations only
+  printf("info nodes %" PRIu64 "\n", NodesSearched());
+#endif
+
   PrintBestMove(bestMove, ponderMove, board);
 }
 
@@ -467,7 +482,7 @@ void Search(ThreadData* thread) {
       break;
 
     // Time Management stuff
-    long elapsed = GetTimeMS() - Limits.start;
+    long elapsed = Elapsed();
 
     // Soft TM checks
     if (Limits.timeset && thread->depth >= 5 && !Threads.stopOnPonderHit) {

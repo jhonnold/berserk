@@ -21,3 +21,7 @@ int CONTEMPT  = 0;
 int SHOW_WDL  = 1;
 int MINIMAL   = 0;
 int NORMALIZE = 1;
+
+#ifdef SPSA
+int NODE_TIME = 0;
+#endif

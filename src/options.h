@@ -24,4 +24,8 @@ extern int CONTEMPT;
 extern int MINIMAL;
 extern int NORMALIZE;
 
+#ifdef SPSA
+extern int NODE_TIME; // nodes per millisecond of the clock, 0 for real time
+#endif
+
 #endif

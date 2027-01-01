@@ -21,6 +21,10 @@
 
 TUNABLES(ASSERT_INT, ASSERT_FLOAT)
 
+#define ARENA(n, v, lo, hi) ASSERT_INT(n, v, lo, hi)
+#include "arena.def"
+#undef ARENA
+
 #ifdef SPSA
 
 #define DEFINE_INT(n, v, lo, hi)   int n = (v);
@@ -28,10 +32,21 @@ TUNABLES(ASSERT_INT, ASSERT_FLOAT)
 
 TUNABLES(DEFINE_INT, DEFINE_FLOAT)
 
+#define ARENA(n, v, lo, hi) DEFINE_INT(n, v, lo, hi)
+#include "arena.def"
+#undef ARENA
+
 #define ENTRY_INT(n, v, lo, hi)   {#n, 0, &n, #v, #lo, #hi, (v), (lo), (hi)},
 #define ENTRY_FLOAT(n, v, lo, hi) {#n, 1, &n, #v, #lo, #hi, (v), (lo), (hi)},
 
-const Tunable TUNABLES_TABLE[] = {TUNABLES(ENTRY_INT, ENTRY_FLOAT)};
+// clang-format off
+const Tunable TUNABLES_TABLE[] = {
+  TUNABLES(ENTRY_INT, ENTRY_FLOAT)
+#define ARENA(n, v, lo, hi) ENTRY_INT(n, v, lo, hi)
+#include "arena.def"
+#undef ARENA
+};
+// clang-format on
 
 const int TUNABLES_COUNT = sizeof(TUNABLES_TABLE) / sizeof(TUNABLES_TABLE[0]);
 

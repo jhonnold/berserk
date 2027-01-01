@@ -220,6 +220,11 @@ static void CmdGo(char* args, Board* board) {
   else
     Limits.hitrate = 1000;
 
+#ifdef SPSA
+  if (NODE_TIME)
+    Limits.hitrate = Min(1000, Max(1, NODE_TIME));
+#endif
+
   // "movetime" is essentially making a move with 1 to go for TC
   if (moveTime != -1) {
     Limits.timeset = 1;
@@ -423,6 +428,14 @@ static void OptNormalize(int b, Board* board) {
   printf("info string set Normalize to value %s\n", NORMALIZE ? "true" : "false");
 }
 
+#ifdef SPSA
+static void OptNodeTime(int n, Board* board) {
+  (void) board;
+
+  NODE_TIME = n;
+}
+#endif
+
 static void OptSoftNodes(int b, Board* board) {
   (void) board;
 
@@ -458,6 +471,9 @@ static const UCIOption OPTIONS[] = {
   {"Minimal", OPT_CHECK, 0, 0, 1, OptMinimal, NULL},
   {"Normalize", OPT_CHECK, 1, 0, 1, OptNormalize, NULL},
   {"SoftNodes", OPT_CHECK, 0, 0, 1, OptSoftNodes, NULL},
+#ifdef SPSA
+  {"NodeTime", OPT_SPIN, 0, 0, 1000000, OptNodeTime, NULL},
+#endif
 };
 
 #define NUM_OPTIONS ((int) (sizeof(OPTIONS) / sizeof(OPTIONS[0])))
