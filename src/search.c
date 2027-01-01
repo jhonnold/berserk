@@ -790,7 +790,12 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
         if (!inCheck && lmrDepth < FP_DEPTH && eval + FP_BASE + FP_SCALE * lmrDepth <= alpha)
           skipQuiets = 1;
 
-        if (!SEE(board, move, STATIC_PRUNE[0][lmrDepth]))
+        // a quiet move that loses a piece almost never raises alpha, however deep its search would be
+        Score seeMargin = STATIC_PRUNE[0][lmrDepth];
+        if (MP_SEE_QUIET_CAP && !isRoot && lmrDepth <= 12)
+          seeMargin = Max(seeMargin, -200);
+
+        if (!SEE(board, move, seeMargin))
           continue;
       } else {
         if (!SEE(board, move, STATIC_PRUNE[1][depth]))
