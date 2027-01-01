@@ -139,6 +139,13 @@ static int ChildTTScore(MovePicker* picker, Board* board, Move move) {
   return order;
 }
 
+// Whether the TT entry of the position after the move says that it already beats alpha, from whatever depth
+INLINE Bool ChildBeatsAlpha(MovePicker* picker, Board* board, Move move) {
+  TTEntry* const tt = TTPeek(KeyAfter(board, move));
+
+  return tt && (TTBound(tt) & BOUND_UPPER) && tt->score != UNKNOWN && -TTScore(tt, picker->ss->ply + 1) > picker->alpha;
+}
+
 INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
   ScoredMove* current = picker->current;
   ThreadData* thread  = picker->thread;
@@ -153,8 +160,9 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
   if (MO2_NEW_THREAT && type == ST_QUIET)
     ThreatSquares(board, newThreats);
 
-  const Bool childTT = MO3_CHILD_TT && type == ST_QUIET && picker->depth >= 4;
-  for (ScoredMove* m = current; childTT && m < picker->end; m++)
+  const Bool childTT  = MO3_CHILD_TT && type == ST_QUIET && picker->depth >= 4;
+  const Bool childWin = MO4_CHILD_WIN && !childTT && type == ST_QUIET && picker->depth >= 4;
+  for (ScoredMove* m = current; (childTT || childWin) && m < picker->end; m++)
     TTPrefetch(KeyAfter(board, m->move));
 
   while (current < picker->end) {
@@ -176,6 +184,8 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
 
       if (childTT)
         current->score += ChildTTScore(picker, board, move);
+      if (childWin && ChildBeatsAlpha(picker, board, move))
+        current->score += 100000;
 
       // a safe move that starts to attack a more valuable piece
       if (MO2_NEW_THREAT && pt < QUEEN && GetBit(newThreats[pt], to) && !GetBit(newThreats[pt], from) &&
