@@ -480,7 +480,8 @@ void Search(ThreadData* thread) {
           beta  = (alpha + beta) / 2;
           alpha = Max(alpha - delta, -CHECKMATE);
 
-          searchDepth = thread->depth;
+          // as after a fail high, a ply less: another root move takes over in one of nine of these re-searches
+          searchDepth = thread->depth - OT3_LOW_DEPTH;
           if (mainThread)
             Threads.stopOnPonderHit = 0;
         } else if (score >= beta) {
