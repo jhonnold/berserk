@@ -640,7 +640,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
   // IIR by Ed Schroder
   // http://talkchess.com/forum3/viewtopic.php?f=7&t=74769&sid=64085e3396554f0fba414404445b3120
-  if (!(ss->skip || inCheck)) {
+  // Not at a cut node whose TT entry failed low: it has no move because none was good, and it needs its depth
+  const Bool noIIR = NP_IIR_UPPER && cutnode && ttBound == BOUND_UPPER && ttScore <= alpha;
+  if (!(ss->skip || inCheck || noIIR)) {
     if ((isPV || cutnode) && depth >= IIR_DEPTH && !hashMove)
       depth--;
   }
