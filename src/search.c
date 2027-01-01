@@ -656,11 +656,14 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     if ((ss - 1)->reduction >= 1 && depth >= 2 && ss->staticEval + (ss - 1)->staticEval > DECLINE_MARGIN)
       depth--;
 
+    // RFP is wrong far more often where a fail low is expected than at cut nodes
+    const int rfpNode = NP_RFP_ALL ? (cutnode ? 40 : -100) : 0;
+
     // Reverse Futility Pruning
     // i.e. the static eval is so far above beta we prune
     if (depth <= RFP_DEPTH && !ss->skip && eval < TB_WIN_BOUND && eval >= beta &&
         eval - RFP_MARGIN * depth + RFP_IMPROVING * (improving && !opponentHasEasyCapture) +
-            RFP_DECLINING * opponentDeclining >=
+            RFP_DECLINING * opponentDeclining + rfpNode >=
           beta &&
         (!hashMove || GetHistory(ss, thread, hashMove) > RFP_HISTORY))
       return (eval + beta) / 2;
