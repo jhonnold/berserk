@@ -787,7 +787,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
           continue;
         }
 
-        if (!inCheck && lmrDepth < FP_DEPTH && eval + FP_BASE + FP_SCALE * lmrDepth <= alpha)
+        // a move of an attacked piece raises alpha two to four times as often at the same margin
+        const Score fpThreat = MP_FP_THREAT && GetBit(board->threatened, From(move)) ? 64 : 0;
+        if (!inCheck && lmrDepth < FP_DEPTH && eval + FP_BASE + FP_SCALE * lmrDepth + fpThreat <= alpha)
           skipQuiets = 1;
 
         if (!SEE(board, move, STATIC_PRUNE[0][lmrDepth]))
