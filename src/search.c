@@ -909,6 +909,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       score = -Negamax(-alpha - 1, -alpha, newDepth - 1, !cutnode, thread, &childPv, ss + 1);
     }
 
+    // the re-search may be shallower in the zero window only
+    if (OT_PV_FULL_DEPTH)
+      newDepth = Max(newDepth, depth + extension);
+
     if (isPV && (playedMoves == 1 || (score > alpha && (isRoot || score < beta))))
       score = -Negamax(-beta, -alpha, newDepth - 1, 0, thread, &childPv, ss + 1);
 
