@@ -31,11 +31,15 @@
 
 // pawn and non-pawn correction histories, shared by all threads
 typedef struct {
+  int16_t cont46[2][12][64][12][64] ALIGN; // MO2_CORR_CONT46: the move 4 (6) plies back, the previous move
   int16_t pawn[CORRECTION_SIZE] ALIGN;
   int16_t nonPawn[2][CORRECTION_SIZE] ALIGN;
 } CorrectionHistory;
 
 #define CORRECTION_MASK (CORRECTION_SIZE - 1)
+
+// Continuation correction entry of the previous move with the move 4 (i = 0) or 6 (i = 1) plies back
+#define CORR_CONT46(prev, back, i) (Correction.cont46[i][Moving(back)][To(back)][Moving(prev)][To(prev)])
 
 #define HH(t, stm, m, threats) ((t)->hh[stm][!GetBit(threats, From(m))][!GetBit(threats, To(m))][FromTo(m)])
 #define TH(t, p, e, d, c)      ((t)->caph[p][e][d][c])
@@ -97,8 +101,11 @@ INLINE Score GetCorrectionScore(Board* board, SearchStack* ss) {
   const int pawn  = Correction.pawn[board->pawnZobrist & CORRECTION_MASK];
   const int white = Correction.nonPawn[WHITE][board->nonPawnZobrist[WHITE] & CORRECTION_MASK];
   const int black = Correction.nonPawn[BLACK][board->nonPawnZobrist[BLACK] & CORRECTION_MASK];
-  const int cont1 = (*(ss - 3)->cont)[Moving((ss - 1)->move)][To((ss - 1)->move)];
+  int cont1       = (*(ss - 3)->cont)[Moving((ss - 1)->move)][To((ss - 1)->move)];
   const int cont2 = (*(ss - 2)->cont)[Moving((ss - 1)->move)][To((ss - 1)->move)];
+  if (MO2_CORR_CONT46) // weights 9 and 6 on the scale of CORR_CONT1
+    cont1 +=
+      (9 * CORR_CONT46((ss - 1)->move, (ss - 4)->move, 0) + 6 * CORR_CONT46((ss - 1)->move, (ss - 6)->move, 1)) / 17;
 
   return (CORR_PAWN * pawn + CORR_NON_PAWN * (white + black) + CORR_CONT1 * cont1 + CORR_CONT2 * cont2) / 8192;
 }

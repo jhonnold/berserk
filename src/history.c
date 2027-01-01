@@ -116,6 +116,10 @@ void UpdateContCorrection(Score raw, Score real, Depth depth, SearchStack* ss) {
 
   if ((ss - 3)->move)
     AddHistoryHeuristic(&(*(ss - 3)->cont)[moving][to], correction);
+
+  for (int i = 0; MO2_CORR_CONT46 && i < 2; i++)
+    if ((ss - 4 - 2 * i)->move)
+      AddHistoryHeuristic(&CORR_CONT46((ss - 1)->move, (ss - 4 - 2 * i)->move, i), correction);
 }
 
 // Zero this thread's slice of the shared tables
@@ -123,6 +127,9 @@ void CorrectionClearPart(int idx, int count) {
   const uint64_t begin = idx * CORRECTION_SIZE / count;
   const uint64_t end   = (idx + 1) * CORRECTION_SIZE / count;
   const uint64_t bytes = (end - begin) * sizeof(int16_t);
+
+  if (!idx)
+    memset(Correction.cont46, 0, sizeof(Correction.cont46));
 
   memset(Correction.pawn + begin, 0, bytes);
   memset(Correction.nonPawn[WHITE] + begin, 0, bytes);
