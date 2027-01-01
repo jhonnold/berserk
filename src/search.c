@@ -798,6 +798,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
         if (!SEE(board, move, seeMargin))
           continue;
       } else {
+        // losing captures come last; at depth they help no more often than the quiets skipped before them
+        if (MP_BAD_NOISY_OFF && skipQuiets && mp.phase == PLAY_BAD_NOISY && depth >= 6 && !inCheck && !isRoot)
+          break;
+
         if (!SEE(board, move, STATIC_PRUNE[1][depth]))
           continue;
       }
