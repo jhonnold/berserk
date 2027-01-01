@@ -158,6 +158,20 @@ void UpdateEvalContinuation(SearchStack* ss, ThreadData* thread) {
   AddHistoryHeuristic(&ECH(thread, (ss - 2)->move, reply), Max(-1200, Min(1200, 12 * (diff + 80))));
 }
 
+// As above, in the continuation histories themselves: of the move it answered and of the mover's own move before that
+void UpdateEvalFollow(SearchStack* ss) {
+  const Move move = (ss - 1)->move;
+
+  if (!move || IsCap(move) || IsPromo(move) || (ss - 1)->staticEval == EVAL_UNKNOWN)
+    return;
+
+  const int diff  = -(ss->staticEval + (ss - 1)->staticEval);
+  const int bonus = MO3_EVAL_FOLLOW * Max(-600, Min(600, 6 * (diff + 80)));
+  for (int i = 2; i <= 3; i++)
+    if ((ss - i)->move)
+      AddHistoryHeuristic(&(*(ss - i)->ch)[Moving(move)][To(move)], bonus);
+}
+
 // Zero this thread's slice of the shared tables
 void CorrectionClearPart(int idx, int count) {
   const uint64_t begin = idx * CORRECTION_SIZE / count;

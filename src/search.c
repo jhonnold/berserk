@@ -149,6 +149,8 @@ INLINE Score StaticEval(ThreadData* thread,
   Score eval = AdjustEvalOnFMR(board, ss->staticEval);
   if (MO2_EVAL_CONT && !ttHit)
     UpdateEvalContinuation(ss, thread);
+  if (MO3_EVAL_FOLLOW && !ttHit)
+    UpdateEvalFollow(ss);
 
   if (!ttHit)
     TTPut(tt, board->zobrist, -1, UNKNOWN, BOUND_UNKNOWN, NULL_MOVE, ss->ply, *rawEval, ttPv);

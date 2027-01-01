@@ -158,6 +158,7 @@ void UpdateHistories(SearchStack* ss,
 void UpdateEvalDiff(SearchStack* ss, ThreadData* thread);
 void UpdateCorrection(Score raw, Score real, Depth depth, Board* board);
 void UpdateEvalContinuation(SearchStack* ss, ThreadData* thread);
+void UpdateEvalFollow(SearchStack* ss);
 void UpdateContCorrection(Score raw, Score real, Depth depth, SearchStack* ss);
 void CorrectionClearPart(int idx, int count);
 
