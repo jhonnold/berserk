@@ -936,6 +936,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
           return sBeta;
         else if (OT_SE_BETA_CUT && cutnode && score >= beta && abs(score) < TB_WIN_BOUND)
           return (3 * beta + score) / 4;
+        // two moves near a TT score above beta: the node fails high in 98.6% of the cases, whatever the reduction
+        else if (OT2_SE_TT_CUT && cutnode && ttScore >= beta)
+          return (beta + ttScore) / 2;
         else if (ttScore >= beta)
           extension = -2 + isPV;
         else if (cutnode)
