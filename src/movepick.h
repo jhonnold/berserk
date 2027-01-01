@@ -51,6 +51,7 @@ enum {
   // ...
   NO_MORE_MOVES,
   PERFT_MOVES,
+  ROOT_MOVES,
 };
 
 typedef struct {
@@ -107,6 +108,19 @@ INLINE void InitQSEvasionsPicker(MovePicker* picker, Move hashMove, ThreadData* 
 
   picker->thread = thread;
   picker->ss     = ss;
+}
+
+// Root moves from multiPV on: the best one first, then by the nodes spent on each so far in this search
+INLINE void InitRootMovePicker(MovePicker* picker, ThreadData* thread) {
+  picker->phase   = ROOT_MOVES;
+  picker->current = picker->end = picker->moves;
+
+  for (int i = thread->multiPV; i < thread->numRootMoves; i++) {
+    const RootMove* rm = &thread->rootMoves[i];
+    const int effort   = Min(rm->nodes, INT_MAX / 2);
+
+    *picker->end++ = (ScoredMove) {.score = i == thread->multiPV ? INT_MAX : effort, .move = rm->move};
+  }
 }
 
 INLINE void InitPerftMovePicker(MovePicker* picker, Board* board) {

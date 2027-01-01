@@ -312,6 +312,17 @@ Move NextMove(MovePicker* picker, Board* board, Bool skipQuiets) {
 
       picker->phase = NO_MORE_MOVES;
       return NULL_MOVE;
+
+    case ROOT_MOVES:
+      while (picker->current != picker->end) {
+        Move move = Best(picker->current++, picker->end);
+
+        if (!skipQuiets || IsCap(move) || PromoPT(move) == QUEEN)
+          return move;
+      }
+
+      picker->phase = NO_MORE_MOVES;
+      return NULL_MOVE;
     default: return NULL_MOVE;
   }
 }

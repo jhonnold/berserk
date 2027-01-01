@@ -753,6 +753,8 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
   int legalMoves = 0, playedMoves = 0, skipQuiets = 0;
   InitNormalMovePicker(&mp, hashMove, thread, ss);
+  if (MO2_ROOT_NODES && isRoot && thread->depth > 1)
+    InitRootMovePicker(&mp, thread);
 
   while ((move = NextMove(&mp, board, skipQuiets))) {
     if (ss->skip == move)
