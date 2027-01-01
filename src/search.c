@@ -861,6 +861,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       if (!ttPv)
         R += LMR_NOT_PV + LMR_NOT_PV_NOISY * (IsCap(move) || PromoPT(move) == QUEEN);
 
+      // increase reduction with the distance of the static eval below alpha
+      if (OT_LMR_BELOW_ALPHA && !inCheck && ss->staticEval < alpha)
+        R += 3 * Min(256, alpha - ss->staticEval);
+
       // increase reduction if our eval is declining
       if (!improving)
         R += LMR_NOT_IMPROVING;
