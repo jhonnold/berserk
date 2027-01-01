@@ -117,15 +117,14 @@ static void ThreatSquares(Board* board, BitBoard from[4]) {
 // that failed from about the same depth goes late. Otherwise the child's static eval says what the move did to ours:
 // 140 per point, and less for having an entry, as most moves with one were tried before and failed.
 static int ChildTTScore(MovePicker* picker, Board* board, Move move) {
-  Bool hit, pv = 0;
-  Move reply;
-  Score score, eval;
-  Depth depth;
-  HashBound bound;
-  TTProbe(KeyAfter(board, move), picker->ss->ply + 1, &hit, &reply, &score, &eval, &depth, &bound, &pv);
-
-  if (!hit)
+  TTEntry* const tt = TTPeek(KeyAfter(board, move));
+  if (!tt)
     return 0;
+
+  const Score score     = TTScore(tt, picker->ss->ply + 1);
+  const Score eval      = TTEval(tt);
+  const Depth depth     = TTDepth(tt);
+  const HashBound bound = TTBound(tt);
 
   const Score staticEval = picker->ss->staticEval;
   int order              = 0;
@@ -137,6 +136,13 @@ static int ChildTTScore(MovePicker* picker, Board* board, Move move) {
     order += 140 * Max(-250, Min(250, 80 - eval - staticEval)) - 15000;
 
   return order;
+}
+
+// Whether the TT entry of the position after the move says that it already beats alpha, from whatever depth
+INLINE Bool ChildBeatsAlpha(MovePicker* picker, Board* board, Move move) {
+  TTEntry* const tt = TTPeek(KeyAfter(board, move));
+
+  return tt && (TTBound(tt) & BOUND_UPPER) && tt->score != UNKNOWN && -TTScore(tt, picker->ss->ply + 1) > picker->alpha;
 }
 
 INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
@@ -153,8 +159,13 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
   if (MO2_NEW_THREAT && type == ST_QUIET)
     ThreatSquares(board, newThreats);
 
-  const Bool childTT = MO3_CHILD_TT && type == ST_QUIET && picker->depth >= 4;
-  for (ScoredMove* m = current; childTT && m < picker->end; m++)
+  // MO4_CHILD_DEEP is the lowest depth that looks at the children's entries
+  // MO4_CHILD_CUT: only at PV and expected cut nodes, where the order decides how soon the node ends
+  const Bool childTT =
+    type == ST_QUIET && ((MO3_CHILD_TT && picker->depth >= 4) || (MO4_CHILD_DEEP && picker->depth >= MO4_CHILD_DEEP) ||
+                         (MO4_CHILD_CUT && picker->depth >= 4 && picker->cutOrPV));
+  const Bool childWin = MO4_CHILD_WIN && !childTT && type == ST_QUIET && picker->depth >= 4;
+  for (ScoredMove* m = current; (childTT || childWin) && m < picker->end; m++)
     TTPrefetch(KeyAfter(board, m->move));
 
   while (current < picker->end) {
@@ -176,13 +187,16 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
 
       if (childTT)
         current->score += ChildTTScore(picker, board, move);
+      if (childWin && ChildBeatsAlpha(picker, board, move))
+        current->score += 100000;
 
       // a safe move that starts to attack a more valuable piece
       if (MO2_NEW_THREAT && pt < QUEEN && GetBit(newThreats[pt], to) && !GetBit(newThreats[pt], from) &&
           (!GetBit(board->threatened, to) || SEE(board, move, 0)))
         current->score += 20000;
 
-      if (MO3_EVAL_PIECE)
+      // MO4_EVAL_ORDER uses it for the order only, not for reductions and pruning
+      if (MO3_EVAL_PIECE || MO4_EVAL_ORDER)
         current->score += 28 * PEH(thread, move, board->threatened) / 16;
 
       if (pt != PAWN && pt != KING) {

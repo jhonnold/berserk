@@ -146,7 +146,7 @@ INLINE Score StaticEval(ThreadData* thread,
   ss->staticEval = ClampEval(*rawEval + GetCorrectionScore(board, ss));
   if (MO2_EVAL_DIFF && !ttHit)
     UpdateEvalDiff(ss, thread);
-  if (MO3_EVAL_PIECE && !ttHit)
+  if ((MO3_EVAL_PIECE || MO4_EVAL_ORDER) && !ttHit)
     UpdatePieceEval(ss, thread);
 
   if (MO3_EVAL_PAWN && !ttHit)
@@ -155,7 +155,7 @@ INLINE Score StaticEval(ThreadData* thread,
   Score eval = AdjustEvalOnFMR(board, ss->staticEval);
   if (MO2_EVAL_CONT && !ttHit)
     UpdateEvalContinuation(ss, thread);
-  if (MO3_EVAL_FOLLOW && !ttHit)
+  if ((MO3_EVAL_FOLLOW || MO4_EVAL_REPLY) && !ttHit)
     UpdateEvalFollow(ss);
 
   if (!ttHit)
@@ -927,8 +927,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
   Move runnerUp  = NULL_MOVE;
   int legalMoves = 0, playedMoves = 0, skipQuiets = 0;
   InitNormalMovePicker(&mp, hashMove, thread, ss);
-  mp.alpha = alpha;
-  mp.depth = depth;
+  mp.alpha   = alpha;
+  mp.depth   = depth;
+  mp.cutOrPV = cutnode || isPV;
   if (MO2_ROOT_NODES && isRoot && thread->depth > 1)
     InitRootMovePicker(&mp, thread);
 
@@ -1178,7 +1179,18 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
         R += 16 * OT3_ROOT_STABLE * Min(8, thread->leadAge);
 
       // prevent dropping into QS, extending, or reducing all extensions
-      R             = Min(newDepth, Max(ReductionPlies(R), 1));
+      R = Min(newDepth, Max(ReductionPlies(R), 1));
+
+      // a quiet whose TT entry fails to beat alpha from one ply (up to MO4_LMR_REFUTED) less than it would get now
+      // gets the depth of that entry, which ends its search at once. It is searched again once more plies are due
+      if (MO4_LMR_REFUTED && !isPV && depth >= 6 && !IsCap(move)) {
+        TTEntry* const child = TTPeek(board->zobrist);
+        if (child && (TTBound(child) & BOUND_LOWER) && child->score != UNKNOWN &&
+            -TTScore(child, ss->ply + 1) <= alpha && TTDepth(child) < newDepth - R &&
+            TTDepth(child) >= newDepth - R - MO4_LMR_REFUTED)
+          R = newDepth - TTDepth(child);
+      }
+
       ss->reduction = R;
 
       Depth lmrDepth = newDepth - R;
