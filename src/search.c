@@ -593,6 +593,11 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       (ttBound & (ttScore >= beta ? BOUND_LOWER : BOUND_UPPER)))
     return ttScore;
 
+  // at a cut node a lower bound from up to 4 plies less is enough when it beats beta by 50 per missing ply
+  if (NP_TT_MARGIN && cutnode && (ttBound & BOUND_LOWER) && ttDepth < depth && ttDepth >= depth - 4 &&
+      abs(ttScore) < TB_WIN_BOUND && ttScore >= beta + 50 * (depth - ttDepth))
+    return ttScore;
+
   // tablebase - we do not do this at root
   if (!isRoot && !ss->skip) {
     unsigned tbResult = TBProbe(board);
