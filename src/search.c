@@ -783,6 +783,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       int lmpMoves = LMP[improving][depth];
       if (MP_LMP_EVAL && !inCheck)
         lmpMoves += lmpMoves * Max(-50, Min(100, eval - alpha)) / 150;
+      // stop sooner at a quiet with bad history, later at one with good history
+      if (MP_LMP_HIST && !IsCap(move))
+        lmpMoves += lmpMoves * Max(-4096, Min(4096, history)) / 10240;
 
       if (!isRoot && legalMoves >= lmpMoves)
         skipQuiets = 1;
