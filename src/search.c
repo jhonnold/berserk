@@ -1203,6 +1203,10 @@ static Score Quiesce(Score alpha, Score beta, Depth depth, ThreadData* thread, S
       if (MP_QS_CAP_HIST && !inCheck && mp.phase != QS_PLAY_QUIET_CHECKS)
         futile += Max(-QS_FUTILITY, GetCaptureHistory(thread, move) / 32);
 
+      // an even trade of pieces beats the margin more often the larger they are
+      if (PR2_QS_TRADE && !inCheck && mp.phase != QS_PLAY_QUIET_CHECKS)
+        futile += PR2_QS_TRADE * (SEE_VALUE[TypeOf(board->squares[To(move)])] - SEE_VALUE[PAWN]) / 8;
+
       if (!inCheck && mp.phase != QS_PLAY_QUIET_CHECKS && futile <= alpha && !SEE(board, move, 1)) {
         bestScore = Max(bestScore, futile);
         continue;
