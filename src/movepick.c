@@ -61,6 +61,26 @@ static Move NextSafeCheck(MovePicker* picker, Board* board) {
   return NULL_MOVE;
 }
 
+// The squares from which a pawn, knight, bishop or rook of the side to move attacks a piece worth more than itself
+static void ThreatSquares(Board* board, BitBoard from[4]) {
+  const Color xstm   = board->xstm;
+  const BitBoard occ = OccBB(board, BOTH);
+  BitBoard queens    = PieceBB(board, QUEEN, xstm);
+  BitBoard majors    = queens | PieceBB(board, ROOK, xstm);
+  BitBoard pieces    = majors | PieceBB(board, KNIGHT, xstm) | PieceBB(board, BISHOP, xstm);
+
+  from[PAWN] = ShiftPawnCapE(pieces, xstm) | ShiftPawnCapW(pieces, xstm);
+
+  while (majors) {
+    const Square sq = PopLSB(&majors);
+    from[KNIGHT] |= GetKnightAttacks(sq);
+    from[BISHOP] |= GetBishopAttacks(sq, occ);
+  }
+
+  while (queens)
+    from[ROOK] |= GetRookAttacks(PopLSB(&queens), occ);
+}
+
 INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
   ScoredMove* current = picker->current;
   ThreadData* thread  = picker->thread;
@@ -70,6 +90,10 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
   const BitBoard minorThreats = pawnThreats | board->threatenedBy[KNIGHT] | board->threatenedBy[BISHOP];
   const BitBoard rookThreats  = minorThreats | board->threatenedBy[ROOK];
   const BitBoard threats[3]   = {pawnThreats, minorThreats, rookThreats};
+
+  BitBoard newThreats[4] = {0};
+  if (MO2_NEW_THREAT && type == ST_QUIET)
+    ThreatSquares(board, newThreats);
 
   while (current < picker->end) {
     const Move move          = current->move;
@@ -86,6 +110,11 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
                         (int) (*(ss - 4)->ch)[pc][to] * MO_CH4 +                        //
                         (int) (*(ss - 6)->ch)[pc][to] * MO_CH6) /
                        16;
+
+      // a safe move that starts to attack a more valuable piece
+      if (MO2_NEW_THREAT && pt < QUEEN && GetBit(newThreats[pt], to) && !GetBit(newThreats[pt], from) &&
+          (!GetBit(board->threatened, to) || SEE(board, move, 0)))
+        current->score += 20000;
 
       if (pt != PAWN && pt != KING) {
         const BitBoard danger = threats[Max(0, pt - BISHOP)];
