@@ -884,6 +884,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       if (ttDepth >= depth)
         R -= LMR_TT_DEPTH;
 
+      // increase reduction at expected all nodes when a deeper search already gave an upper bound
+      if (OT_LMR_TT_UPPER && !isPV && !cutnode && ttDepth > depth && ttBound == BOUND_UPPER)
+        R += 512;
+
       // prevent dropping into QS, extending, or reducing all extensions
       R             = Min(newDepth, Max(ReductionPlies(R), 1));
       ss->reduction = R;
