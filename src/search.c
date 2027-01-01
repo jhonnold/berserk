@@ -406,6 +406,7 @@ void Search(ThreadData* thread) {
       Score delta       = CHECKMATE;
       Depth searchDepth = thread->depth;
       Score score       = thread->rootMoves[thread->multiPV].avgScore;
+      const Move lead   = thread->rootMoves[thread->multiPV].move;
 
       thread->seldepth = 0;
 
@@ -446,6 +447,14 @@ void Search(ThreadData* thread) {
           if (mainThread)
             Threads.stopOnPonderHit = 0;
         } else if (score >= beta) {
+          // the move that led before is better than expected at full depth: nothing to decide, so the next
+          // iteration starts around the new score
+          if (OT2_ASP_ACCEPT && searchDepth == thread->depth && abs(score) < TB_WIN_BOUND &&
+              thread->rootMoves[thread->multiPV].move == lead) {
+            thread->rootMoves[thread->multiPV].avgScore = score;
+            break;
+          }
+
           beta = Min(beta + delta, CHECKMATE);
 
           if (abs(score) < TB_WIN_BOUND)
