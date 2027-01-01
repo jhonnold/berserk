@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "attacks.h"
 #include "board.h"
 #include "eval.h"
 #include "history.h"
@@ -525,6 +526,13 @@ void Search(ThreadData* thread) {
   }
 }
 
+// Attacked by a less valuable piece, or attacked and undefended
+static Bool IsHanging(Board* board, Square sq) {
+  return GetBit(board->threatened, sq) &&
+         (GetBit(OpponentsEasyCaptures(board), sq) ||
+          !(AttacksToSquare(board, sq, OccBB(board, BOTH)) & OccBB(board, board->stm)));
+}
+
 static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadData* thread, PV* pv, SearchStack* ss) {
   Board* board = &thread->board;
 
@@ -854,7 +862,11 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       if (MP_LMP_HIST && !IsCap(move))
         lmpMoves += lmpMoves * Max(-4096, Min(4096, history)) / 10240;
 
-      if (!isRoot && legalMoves >= lmpMoves)
+      // a late move of a hanging piece raises alpha three times as often: the count does not stop the quiets at it
+      const Bool lateRescue = PR2_LMP_HANGING && !isRoot && !inCheck && !skipQuiets && legalMoves >= lmpMoves &&
+                              !IsCap(move) && PromoPT(move) != QUEEN && IsHanging(board, From(move));
+
+      if (!isRoot && legalMoves >= lmpMoves && !lateRescue)
         skipQuiets = 1;
 
       if (!IsCap(move) && PromoPT(move) != QUEEN) {
