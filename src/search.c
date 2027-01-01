@@ -411,7 +411,7 @@ void Search(ThreadData* thread) {
 
       // One at depth 5 or later, start search at a reduced window
       if (thread->depth >= 5) {
-        delta = ASP_DELTA;
+        delta = ASP_DELTA + OT_ASP_SWING * abs(thread->rootMoves[thread->multiPV].previousScore - score);
         alpha = Max(score - delta, -CHECKMATE);
         beta  = Min(score + delta, CHECKMATE);
       }
@@ -646,6 +646,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
   (ss + 1)->killers[0] = NULL_MOVE;
   (ss + 1)->killers[1] = NULL_MOVE;
   ss->de               = (ss - 1)->de;
+
+  if (OT_LMR_CHILD_CUTOFFS)
+    (ss + 1)->cutoffs = 0;
 
   // IIR by Ed Schroder
   // http://talkchess.com/forum3/viewtopic.php?f=7&t=74769&sid=64085e3396554f0fba414404445b3120
@@ -931,6 +934,8 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
           }
         } else if (sBeta >= beta)
           return sBeta;
+        else if (OT_SE_BETA_CUT && cutnode && score >= beta && abs(score) < TB_WIN_BOUND)
+          return (3 * beta + score) / 4;
         else if (ttScore >= beta)
           extension = -2 + isPV;
         else if (cutnode)
@@ -940,24 +945,40 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       }
     }
 
+    // increase reduction for a late move that loses material
+    if (OT_LMR_LOSES_MATERIAL && depth > 1 && legalMoves > 1 && !SEE(board, move, 0))
+      R += 768;
+
     PlayMove(thread, ss, move);
 
     // apply extensions
     Depth newDepth = depth + extension;
 
     // Late move reductions
-    if (depth > 1 && legalMoves > 1 && !(isPV && IsCap(move))) {
+    if (depth > 1 && legalMoves > 1 && (OT_LMR_PV_CAPTURES || !(isPV && IsCap(move)))) {
       // increase reduction on non-pv
       if (!ttPv)
         R += LMR_NOT_PV + LMR_NOT_PV_NOISY * (IsCap(move) || PromoPT(move) == QUEEN);
+
+      // increase reduction with the distance of the static eval below alpha
+      if (OT_LMR_BELOW_ALPHA && !inCheck && ss->staticEval < alpha)
+        R += 3 * Min(256, alpha - ss->staticEval);
 
       // increase reduction if our eval is declining
       if (!improving)
         R += LMR_NOT_IMPROVING;
 
+      // reduce less when the correction raised the static eval, more when it lowered it
+      if (OT_LMR_CORRECTION_SIGN)
+        R -= 3 * Max(-128, Min(128, ss->staticEval - rawEval));
+
       // reduce these special quiets less
       if (killerOrCounter)
         R -= LMR_KILLER;
+
+      // increase reduction of late replies to a capture
+      if (OT_LMR_AFTER_CAPTURE && !isPV && IsCap((ss - 1)->move))
+        R += 384;
 
       // move GAVE check
       if (board->checkers)
@@ -971,8 +992,16 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
         R +=
           LMR_CUTNODE + LMR_CUTNODE_QUIET * !IsCap(move) + LMR_CUTNODE_NOISY * (IsCap(move) || PromoPT(move) == QUEEN);
 
+      // increase reduction at expected all nodes with the number of moves already refuted
+      if (OT_LMR_CHILD_CUTOFFS && !isPV && !cutnode)
+        R += 56 * Min(10, (ss + 1)->cutoffs);
+
       if (ttDepth >= depth)
         R -= LMR_TT_DEPTH;
+
+      // increase reduction at expected all nodes when a deeper search already gave an upper bound
+      if (OT_LMR_TT_UPPER && !isPV && !cutnode && ttDepth > depth && ttBound == BOUND_UPPER)
+        R += 512;
 
       // prevent dropping into QS, extending, or reducing all extensions
       R             = Min(newDepth, Max(ReductionPlies(R), 1));
@@ -998,6 +1027,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     } else if (!isPV || playedMoves > 1) {
       score = -Negamax(-alpha - 1, -alpha, newDepth - 1, !cutnode, thread, &childPv, ss + 1);
     }
+
+    // the re-search may be shallower in the zero window only
+    if (OT_PV_FULL_DEPTH)
+      newDepth = Max(newDepth, depth + extension);
 
     if (isPV && (playedMoves == 1 || (score > alpha && (isRoot || score < beta))))
       score = -Negamax(-beta, -alpha, newDepth - 1, 0, thread, &childPv, ss + 1);
@@ -1051,6 +1084,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
       // we're failing high
       if (alpha >= beta) {
+        if (OT_LMR_CHILD_CUTOFFS)
+          ss->cutoffs++;
+
         UpdateHistories(ss,
                         thread,
                         move,

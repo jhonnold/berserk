@@ -27,6 +27,7 @@ typedef struct {
   Score staticEval;
   int de;
   Depth reduction;
+  int cutoffs; // beta cutoffs at this ply since the parent node was entered
   PieceTo* ch;
   PieceTo* cont;
   Move move, skip;
