@@ -50,6 +50,12 @@ INLINE Move Best(ScoredMove* current, ScoredMove* end) {
   return orig->move;
 }
 
+// A killer or counter that loses material here gets no stage of its own: it is played among the other quiets
+INLINE void DropLosing(Board* board, Move* special) {
+  if (GetBit(board->threatened, To(*special)) && IsPseudoLegal(*special, board) && !SEE(board, *special, 0))
+    *special = NULL_MOVE;
+}
+
 // Once quiets are skipped: the next one left that gives direct check from a square where it is not lost
 static Move NextSafeCheck(MovePicker* picker, Board* board) {
   const Square king     = LSB(PieceBB(board, KING, board->xstm));
@@ -200,16 +206,22 @@ Move NextMove(MovePicker* picker, Board* board, Bool skipQuiets) {
       // fallthrough
     case PLAY_KILLER_1:
       picker->phase = PLAY_KILLER_2;
+      if (MO3_SPECIAL_SEE && !skipQuiets)
+        DropLosing(board, &picker->killer1);
       if (!skipQuiets && picker->killer1 != picker->hashMove && IsPseudoLegal(picker->killer1, board))
         return picker->killer1;
       // fallthrough
     case PLAY_KILLER_2:
       picker->phase = PLAY_COUNTER;
+      if (MO3_SPECIAL_SEE && !skipQuiets)
+        DropLosing(board, &picker->killer2);
       if (!skipQuiets && picker->killer2 != picker->hashMove && IsPseudoLegal(picker->killer2, board))
         return picker->killer2;
       // fallthrough
     case PLAY_COUNTER:
       picker->phase = GEN_QUIET_MOVES;
+      if (MO3_SPECIAL_SEE && !skipQuiets)
+        DropLosing(board, &picker->counter);
       if (!skipQuiets && picker->counter != picker->hashMove && picker->counter != picker->killer1 &&
           picker->counter != picker->killer2 && IsPseudoLegal(picker->counter, board))
         return picker->counter;
