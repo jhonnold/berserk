@@ -653,8 +653,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     if ((ss - 1)->reduction >= 3 && !opponentDeclining)
       depth++;
 
-    if ((ss - 1)->reduction >= 1 && depth >= 2 && ss->staticEval + (ss - 1)->staticEval > DECLINE_MARGIN)
-      depth--;
+    // a parent reduction of 1 is no reduction, and after a large one a second ply can go
+    if ((ss - 1)->reduction >= 1 + NP_HIND_RED && depth >= 2 && ss->staticEval + (ss - 1)->staticEval > DECLINE_MARGIN)
+      depth -= 1 + (NP_HIND_RED && (ss - 1)->reduction >= 3 && depth >= 6);
 
     // Reverse Futility Pruning
     // i.e. the static eval is so far above beta we prune
