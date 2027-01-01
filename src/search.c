@@ -869,6 +869,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       if (killerOrCounter)
         R -= LMR_KILLER;
 
+      // increase reduction of late replies to a capture
+      if (OT_LMR_AFTER_CAPTURE && !isPV && IsCap((ss - 1)->move))
+        R += 384;
+
       // move GAVE check
       if (board->checkers)
         R -= LMR_CHECK;
