@@ -787,7 +787,8 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
           continue;
         }
 
-        if (!inCheck && lmrDepth < FP_DEPTH && eval + FP_BASE + FP_SCALE * lmrDepth <= alpha)
+        if (!inCheck && lmrDepth < FP_DEPTH &&
+            eval + FP_BASE + FP_SCALE * lmrDepth + MP_FP_HIST * Max(-128, Min(128, history / 64)) <= alpha)
           skipQuiets = 1;
 
         if (!SEE(board, move, STATIC_PRUNE[0][lmrDepth]))
