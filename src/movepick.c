@@ -18,6 +18,8 @@
 
 #include <stdio.h>
 
+#include "attacks.h"
+#include "bits.h"
 #include "board.h"
 #include "history.h"
 #include "move.h"
@@ -39,6 +41,24 @@ INLINE Move Best(ScoredMove* current, ScoredMove* end) {
   *max            = temp;
 
   return orig->move;
+}
+
+// Once quiets are skipped: the next one left that gives direct check from a square where it is not lost
+static Move NextSafeCheck(MovePicker* picker, Board* board) {
+  const Square king     = LSB(PieceBB(board, KING, board->xstm));
+  const BitBoard diag   = GetBishopAttacks(king, OccBB(board, BOTH));
+  const BitBoard line   = GetRookAttacks(king, OccBB(board, BOTH));
+  const BitBoard from[] = {GetPawnAttacks(king, board->xstm), GetKnightAttacks(king), diag, line, diag | line, 0};
+
+  while (picker->current != picker->end) {
+    const Move move = (picker->current++)->move;
+
+    if (GetBit(from[TypeOf(Moving(move))], To(move)) && move != picker->hashMove && move != picker->killer1 &&
+        move != picker->killer2 && move != picker->counter && SEE(board, move, 0))
+      return move;
+  }
+
+  return NULL_MOVE;
 }
 
 INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
@@ -143,6 +163,9 @@ Move NextMove(MovePicker* picker, Board* board, Bool skipQuiets) {
         picker->end     = AddQuietMoves(picker->current, board);
 
         ScoreMoves(picker, board, ST_QUIET);
+      } else if (MP_SAFE_CHECKS && !board->checkers) {
+        picker->current = picker->endBad;
+        picker->end     = AddQuietCheckMoves(picker->current, board);
       }
 
       picker->phase = PLAY_QUIETS;
@@ -155,6 +178,12 @@ Move NextMove(MovePicker* picker, Board* board, Bool skipQuiets) {
             move != picker->killer1 &&  //
             move != picker->killer2 &&  //
             move != picker->counter)
+          return move;
+      }
+
+      if (MP_SAFE_CHECKS && skipQuiets && !board->checkers) {
+        const Move move = NextSafeCheck(picker, board);
+        if (move)
           return move;
       }
 
