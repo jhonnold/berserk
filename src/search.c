@@ -146,10 +146,17 @@ INLINE Score StaticEval(ThreadData* thread,
   ss->staticEval = ClampEval(*rawEval + GetCorrectionScore(board, ss));
   if (MO2_EVAL_DIFF && !ttHit)
     UpdateEvalDiff(ss, thread);
+  if (MO3_EVAL_PIECE && !ttHit)
+    UpdatePieceEval(ss, thread);
+
+  if (MO3_EVAL_PAWN && !ttHit)
+    UpdatePawnEval(ss, thread);
 
   Score eval = AdjustEvalOnFMR(board, ss->staticEval);
   if (MO2_EVAL_CONT && !ttHit)
     UpdateEvalContinuation(ss, thread);
+  if (MO3_EVAL_FOLLOW && !ttHit)
+    UpdateEvalFollow(ss);
 
   if (!ttHit)
     TTPut(tt, board->zobrist, -1, UNKNOWN, BOUND_UNKNOWN, NULL_MOVE, ss->ply, *rawEval, ttPv);
@@ -157,6 +164,29 @@ INLINE Score StaticEval(ThreadData* thread,
     eval = ttScore;
 
   return eval;
+}
+
+// Whether a quiet move starts to attack a piece worth more than the one moved and is not lost where it lands
+static Bool NewThreat(Board* board, Move move) {
+  const PieceType pt = TypeOf(Moving(move));
+  const Square from = From(move), to = To(move);
+  const BitBoard occ = OccBB(board, BOTH);
+
+  if (pt >= QUEEN)
+    return 0;
+
+  BitBoard targets = PieceBB(board, QUEEN, board->xstm);
+  if (pt < ROOK)
+    targets |= PieceBB(board, ROOK, board->xstm);
+  if (pt == PAWN)
+    targets |= PieceBB(board, KNIGHT, board->xstm) | PieceBB(board, BISHOP, board->xstm);
+
+  if (pt == PAWN)
+    targets &= GetPawnAttacks(to, board->stm);
+  else
+    targets &= GetPieceAttacks(to, occ ^ Bit(from), pt) & ~GetPieceAttacks(from, occ, pt);
+
+  return targets && (!GetBit(board->threatened, to) || SEE(board, move, 0));
 }
 
 // Record move on the search stack, count the node and play it
@@ -853,6 +883,8 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
   int legalMoves = 0, playedMoves = 0, skipQuiets = 0;
   InitNormalMovePicker(&mp, hashMove, thread, ss);
+  mp.alpha = alpha;
+  mp.depth = depth;
   if (MO2_ROOT_NODES && isRoot && thread->depth > 1)
     InitRootMovePicker(&mp, thread);
 
@@ -1002,6 +1034,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     if (OT_LMR_LOSES_MATERIAL && depth > 1 && legalMoves > 1 && !SEE(board, move, 0))
       R += 768;
 
+    // reduce a quiet that makes a new threat less
+    if (MO3_LMR_THREAT && depth > 1 && legalMoves > 1 && !IsCap(move) && NewThreat(board, move))
+      R -= 1024;
+
     PlayMove(thread, ss, move);
 
     // apply extensions
@@ -1024,6 +1060,28 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       // reduce less when the correction raised the static eval, more when it lowered it
       if (OT_LMR_CORRECTION_SIGN)
         R -= 3 * Max(-128, Min(128, ss->staticEval - rawEval));
+
+      // the child's static eval, when the TT has it, says what this quiet does to ours. Quiets with an entry mostly
+      // failed before, so it takes a gain of 20 to reduce one less
+      if (MO3_LMR_CHILD_EVAL && !IsCap(move) && !inCheck && !board->checkers) {
+        Bool childHit, childTTPv = 0;
+        Move reply;
+        Score childScore, childEval;
+        Depth childDepth;
+        HashBound childBound;
+        TTProbe(board->zobrist,
+                ss->ply + 1,
+                &childHit,
+                &reply,
+                &childScore,
+                &childEval,
+                &childDepth,
+                &childBound,
+                &childTTPv);
+
+        if (childHit && childEval != EVAL_UNKNOWN)
+          R -= 4 * MO3_LMR_CHILD_EVAL * Max(-200, Min(200, -childEval - ss->staticEval - 20));
+      }
 
       // reduce these special quiets less
       if (killerOrCounter)
@@ -1349,6 +1407,8 @@ void SearchClearThread(ThreadData* thread) {
   memset(&thread->counters, 0, sizeof(thread->counters));
   memset(&thread->hh, 0, sizeof(thread->hh));
   memset(&thread->ech, 0, sizeof(thread->ech));
+  memset(&thread->pieceEval, 0, sizeof(thread->pieceEval));
+  memset(&thread->pawnEval, 0, sizeof(thread->pawnEval));
   memset(&thread->ch, 0, sizeof(thread->ch));
   memset(&thread->caph, 0, sizeof(thread->caph));
   memset(&thread->capReply, 0, sizeof(thread->capReply));

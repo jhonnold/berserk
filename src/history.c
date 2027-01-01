@@ -111,6 +111,20 @@ void UpdateEvalDiff(SearchStack* ss, ThreadData* thread) {
   AddHistoryHeuristic(&HH(thread, board->xstm, move, threatened), MO2_EVAL_DIFF * Max(-600, Min(600, 6 * (diff + 80))));
 }
 
+// The quiet move that led to this node learns how it changed the mover's static eval, in a small table of its own
+// by piece, square and threats. The median quiet lowers the eval by 90, so that is the neutral point.
+void UpdatePieceEval(SearchStack* ss, ThreadData* thread) {
+  const Board* board = &thread->board;
+  const Move move    = (ss - 1)->move;
+
+  if (!move || IsCap(move) || IsPromo(move) || (ss - 1)->staticEval == EVAL_UNKNOWN)
+    return;
+
+  const BitBoard threatened = board->history[board->histPly - 1].threatened;
+  const int diff            = -(ss->staticEval + (ss - 1)->staticEval);
+  AddHistoryHeuristic(&PEH(thread, move, threatened), Max(-1200, Min(1200, 12 * (diff + 90))));
+}
+
 void UpdateCorrection(Score raw, Score real, Depth depth, Board* board) {
   const int16_t correction = Min(CORR_MAX, Max(-CORR_MAX, CORR_UPDATE * (real - raw) * depth));
   int16_t* pawnCorrection  = &Correction.pawn[board->pawnZobrist & CORRECTION_MASK];
@@ -125,6 +139,20 @@ void UpdateCorrection(Score raw, Score real, Depth depth, Board* board) {
     AddHistoryHeuristic(PiecesCorrection(board, 0), correction);
     AddHistoryHeuristic(PiecesCorrection(board, 1), correction);
   }
+}
+
+// The quiet move that led to this node learns how it changed the mover's static eval under the pawn structure it
+// was played in. The median quiet lowers the eval by about 80, so that is the neutral point.
+void UpdatePawnEval(SearchStack* ss, ThreadData* thread) {
+  const Board* board = &thread->board;
+  const Move move    = (ss - 1)->move;
+
+  if (!move || IsCap(move) || IsPromo(move) || (ss - 1)->staticEval == EVAL_UNKNOWN)
+    return;
+
+  const Key pawns = board->history[board->histPly - 1].pawnZobrist;
+  const int diff  = -(ss->staticEval + (ss - 1)->staticEval);
+  AddHistoryHeuristic(&PAH(thread, pawns, move), Max(-1200, Min(1200, 12 * (diff + 80))));
 }
 
 void UpdateContCorrection(Score raw, Score real, Depth depth, SearchStack* ss) {
@@ -156,6 +184,20 @@ void UpdateEvalContinuation(SearchStack* ss, ThreadData* thread) {
 
   const int diff = -(ss->staticEval + (ss - 1)->staticEval);
   AddHistoryHeuristic(&ECH(thread, (ss - 2)->move, reply), Max(-1200, Min(1200, 12 * (diff + 80))));
+}
+
+// As above, in the continuation histories themselves: of the move it answered and of the mover's own move before that
+void UpdateEvalFollow(SearchStack* ss) {
+  const Move move = (ss - 1)->move;
+
+  if (!move || IsCap(move) || IsPromo(move) || (ss - 1)->staticEval == EVAL_UNKNOWN)
+    return;
+
+  const int diff  = -(ss->staticEval + (ss - 1)->staticEval);
+  const int bonus = MO3_EVAL_FOLLOW * Max(-600, Min(600, 6 * (diff + 80)));
+  for (int i = 2; i <= 3; i++)
+    if ((ss - i)->move)
+      AddHistoryHeuristic(&(*(ss - i)->ch)[Moving(move)][To(move)], bonus);
 }
 
 // Zero this thread's slice of the shared tables

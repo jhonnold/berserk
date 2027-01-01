@@ -61,6 +61,8 @@ typedef struct {
   Score seeCutoff;
   int phase;
   Bool genChecks;
+  Score alpha; // alpha and depth of the node, for the TT entries of its children
+  Depth depth;
 
   ScoredMove *current, *end, *endBad;
   ScoredMove moves[MAX_MOVES];

@@ -46,10 +46,14 @@ typedef struct {
 #define HH(t, stm, m, threats) ((t)->hh[stm][!GetBit(threats, From(m))][!GetBit(threats, To(m))][FromTo(m)])
 #define TH(t, p, e, d, c)      ((t)->caph[p][e][d][c])
 #define ECH(t, prev, m)        ((t)->ech[Moving(prev)][To(prev)][Moving(m)][To(m)])
+#define PEH(t, m, threats)     ((t)->pieceEval[Moving(m)][To(m)][!GetBit(threats, From(m))][!GetBit(threats, To(m))])
+#define PAH(t, key, m)         ((t)->pawnEval[(key) & 1023][Moving(m)][To(m)])
 
 INLINE int GetQuietHistory(SearchStack* ss, ThreadData* thread, Move move) {
   return (int) HH(thread, thread->board.stm, move, thread->board.threatened) + //
          (MO2_EVAL_CONT ? (int) ECH(thread, (ss - 1)->move, move) : 0) +       //
+         (MO3_EVAL_PIECE ? PEH(thread, move, thread->board.threatened) : 0) +  //
+         (MO3_EVAL_PAWN ? PAH(thread, thread->board.pawnZobrist, move) : 0) +  //
          (int) (*(ss - 1)->ch)[Moving(move)][To(move)] +                       //
          (int) (*(ss - 2)->ch)[Moving(move)][To(move)] +                       //
          (int) (*(ss - 4)->ch)[Moving(move)][To(move)];
@@ -156,8 +160,11 @@ void UpdateHistories(SearchStack* ss,
                      int nC);
 
 void UpdateEvalDiff(SearchStack* ss, ThreadData* thread);
+void UpdatePieceEval(SearchStack* ss, ThreadData* thread);
+void UpdatePawnEval(SearchStack* ss, ThreadData* thread);
 void UpdateCorrection(Score raw, Score real, Depth depth, Board* board);
 void UpdateEvalContinuation(SearchStack* ss, ThreadData* thread);
+void UpdateEvalFollow(SearchStack* ss);
 void UpdateContCorrection(Score raw, Score real, Depth depth, SearchStack* ss);
 void CorrectionClearPart(int idx, int count);
 

@@ -22,12 +22,15 @@
 #include "attacks.h"
 #include "bits.h"
 #include "board.h"
+#include "eval.h"
 #include "history.h"
 #include "move.h"
 #include "movegen.h"
 #include "see.h"
+#include "transposition.h"
 #include "tune.h"
 #include "types.h"
+#include "zobrist.h"
 
 // A capture of the piece that just made a quiet move: ordered 600 ahead of its score
 INLINE int LastMoverBonus(MovePicker* picker, Move move) {
@@ -48,6 +51,28 @@ INLINE Move Best(ScoredMove* current, ScoredMove* end) {
   *max            = temp;
 
   return orig->move;
+}
+
+// From depth 4: whether the TT entry of the position after the move says that it does not beat alpha, from a search at
+// most 3 plies shallower than the one it would get now
+static Bool Refuted(MovePicker* picker, Board* board, Move move) {
+  if (picker->depth < 4 || !move)
+    return 0;
+
+  Bool hit, pv = 0;
+  Move reply;
+  Score score, eval;
+  Depth depth;
+  HashBound bound;
+  TTProbe(KeyAfter(board, move), picker->ss->ply + 1, &hit, &reply, &score, &eval, &depth, &bound, &pv);
+
+  return hit && score != UNKNOWN && (bound & BOUND_LOWER) && -score <= picker->alpha && depth >= picker->depth - 4;
+}
+
+// A killer or counter that loses material here gets no stage of its own: it is played among the other quiets
+INLINE void DropLosing(Board* board, Move* special) {
+  if (GetBit(board->threatened, To(*special)) && IsPseudoLegal(*special, board) && !SEE(board, *special, 0))
+    *special = NULL_MOVE;
 }
 
 // Once quiets are skipped: the next one left that gives direct check from a square where it is not lost
@@ -88,6 +113,32 @@ static void ThreatSquares(Board* board, BitBoard from[4]) {
     from[ROOK] |= GetRookAttacks(PopLSB(&queens), occ);
 }
 
+// Ordering term from the TT entry of the position after a quiet move. One that already beats alpha goes first and one
+// that failed from about the same depth goes late. Otherwise the child's static eval says what the move did to ours:
+// 140 per point, and less for having an entry, as most moves with one were tried before and failed.
+static int ChildTTScore(MovePicker* picker, Board* board, Move move) {
+  Bool hit, pv = 0;
+  Move reply;
+  Score score, eval;
+  Depth depth;
+  HashBound bound;
+  TTProbe(KeyAfter(board, move), picker->ss->ply + 1, &hit, &reply, &score, &eval, &depth, &bound, &pv);
+
+  if (!hit)
+    return 0;
+
+  const Score staticEval = picker->ss->staticEval;
+  int order              = 0;
+  if (score != UNKNOWN && (bound & BOUND_UPPER) && -score > picker->alpha)
+    return 100000;
+  if (score != UNKNOWN && (bound & BOUND_LOWER) && -score <= picker->alpha && depth >= picker->depth - 3)
+    order -= 40000;
+  if (eval != EVAL_UNKNOWN && staticEval != EVAL_UNKNOWN)
+    order += 140 * Max(-250, Min(250, 80 - eval - staticEval)) - 15000;
+
+  return order;
+}
+
 INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
   ScoredMove* current = picker->current;
   ThreadData* thread  = picker->thread;
@@ -101,6 +152,10 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
   BitBoard newThreats[4] = {0};
   if (MO2_NEW_THREAT && type == ST_QUIET)
     ThreatSquares(board, newThreats);
+
+  const Bool childTT = MO3_CHILD_TT && type == ST_QUIET && picker->depth >= 4;
+  for (ScoredMove* m = current; childTT && m < picker->end; m++)
+    TTPrefetch(KeyAfter(board, m->move));
 
   while (current < picker->end) {
     const Move move          = current->move;
@@ -119,10 +174,16 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
                         (int) (*(ss - 6)->ch)[pc][to] * MO_CH6) /
                        16;
 
+      if (childTT)
+        current->score += ChildTTScore(picker, board, move);
+
       // a safe move that starts to attack a more valuable piece
       if (MO2_NEW_THREAT && pt < QUEEN && GetBit(newThreats[pt], to) && !GetBit(newThreats[pt], from) &&
           (!GetBit(board->threatened, to) || SEE(board, move, 0)))
         current->score += 20000;
+
+      if (MO3_EVAL_PIECE)
+        current->score += 28 * PEH(thread, move, board->threatened) / 16;
 
       if (pt != PAWN && pt != KING) {
         const BitBoard danger = threats[Max(0, pt - BISHOP)];
@@ -132,6 +193,9 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
         if (GetBit(danger, to))
           current->score -= MO_THREAT_TO;
       }
+
+      if (MO3_EVAL_PAWN)
+        current->score += 34 * PAH(thread, board->pawnZobrist, move) / 16;
 
       // moves that lose material on a square the threat terms above accept (pawns, equal and king attackers)
       if (MO2_SEE_LOSS && type == ST_QUIET && GetBit(board->threatened, to) &&
@@ -185,7 +249,9 @@ Move NextMove(MovePicker* picker, Board* board, Bool skipQuiets) {
         if (move == picker->hashMove)
           continue;
 
-        else if (SEE(board, move, -score * MO_GOOD_CAPTURE / 64)) {
+        // a refuted capture waits with the bad ones
+        else if (!(MO3_CHILD_REFUTED && Refuted(picker, board, move)) &&
+                 SEE(board, move, -score * MO_GOOD_CAPTURE / 64)) {
           if (!MO2_LATE_CAPTURE || score <= 0 || SEE(board, move, 0))
             return move;
 
@@ -200,16 +266,29 @@ Move NextMove(MovePicker* picker, Board* board, Bool skipQuiets) {
       // fallthrough
     case PLAY_KILLER_1:
       picker->phase = PLAY_KILLER_2;
+      // refuted killers and counters lose their place and are played among the other quiets
+      if (MO3_CHILD_REFUTED && Refuted(picker, board, picker->killer1))
+        picker->killer1 = NULL_MOVE;
+      if (MO3_SPECIAL_SEE && !skipQuiets)
+        DropLosing(board, &picker->killer1);
       if (!skipQuiets && picker->killer1 != picker->hashMove && IsPseudoLegal(picker->killer1, board))
         return picker->killer1;
       // fallthrough
     case PLAY_KILLER_2:
       picker->phase = PLAY_COUNTER;
+      if (MO3_CHILD_REFUTED && Refuted(picker, board, picker->killer2))
+        picker->killer2 = NULL_MOVE;
+      if (MO3_SPECIAL_SEE && !skipQuiets)
+        DropLosing(board, &picker->killer2);
       if (!skipQuiets && picker->killer2 != picker->hashMove && IsPseudoLegal(picker->killer2, board))
         return picker->killer2;
       // fallthrough
     case PLAY_COUNTER:
       picker->phase = GEN_QUIET_MOVES;
+      if (MO3_CHILD_REFUTED && Refuted(picker, board, picker->counter))
+        picker->counter = NULL_MOVE;
+      if (MO3_SPECIAL_SEE && !skipQuiets)
+        DropLosing(board, &picker->counter);
       if (!skipQuiets && picker->counter != picker->hashMove && picker->counter != picker->killer1 &&
           picker->counter != picker->killer2 && IsPseudoLegal(picker->counter, board))
         return picker->counter;
