@@ -715,6 +715,24 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       }
     }
 
+    // ProbCut with the TT move, quiet or not: where it failed high before, a search 4 plies shallower that clears
+    // beta by 50 ends a cut node
+    if (NP_PC_TT_MOVE && cutnode && depth >= 6 && !ss->skip && (ttBound & BOUND_LOWER) && ttScore >= beta + 20 &&
+        abs(ttScore) < TB_WIN_BOUND && IsPseudoLegal(hashMove, board) && IsLegal(hashMove, board)) {
+      PlayMove(thread, ss, hashMove);
+      score = -Negamax(-beta - 50, -beta - 49, depth - 4, 0, thread, pv, ss + 1);
+      UndoMove(hashMove, board);
+
+      if (LoadRlx(Threads.stop))
+        return 0;
+
+      if (score >= beta + 50) {
+        if (ttDepth < depth - 3)
+          TTPut(tt, board->zobrist, depth - 3, score, BOUND_LOWER, hashMove, ss->ply, rawEval, ttPv);
+        return score;
+      }
+    }
+
     // Prob cut
     // If a relatively deep search from our TT doesn't say this node is
     // less than beta + margin, then we run a shallow search to look
