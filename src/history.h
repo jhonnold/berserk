@@ -57,7 +57,23 @@ INLINE int GetCaptureHistory(ThreadData* thread, Move move) {
             IsEP(move) ? PAWN : TypeOf(board->squares[To(move)]));
 }
 
+// Entry of a capture as the answer to the previous move
+INLINE int16_t* CaptureReply(SearchStack* ss, ThreadData* thread, Move move) {
+  const Move prev = (ss - 1)->move;
+  return &thread->capReply[Moving(prev)][To(prev)][Moving(move)][To(move)];
+}
+
+// Mean of a capture's own history and its history as an answer to the previous move. The second runs lower, by 800
+// over all captures and 2000 over those searched, so 700 is added to stay near the level of the first alone.
+INLINE int GetCaptureReplyHistory(SearchStack* ss, ThreadData* thread, Move move) {
+  const int history = GetCaptureHistory(thread, move);
+  return (ss - 1)->move && IsCap(move) ? (history + *CaptureReply(ss, thread, move)) / 2 + 700 : history;
+}
+
 INLINE int GetHistory(SearchStack* ss, ThreadData* thread, Move move) {
+  if (MO2_CAP_REPLY && IsCap(move))
+    return GetCaptureReplyHistory(ss, thread, move);
+
   return IsCap(move) ? GetCaptureHistory(thread, move) : GetQuietHistory(ss, thread, move);
 }
 

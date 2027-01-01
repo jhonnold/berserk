@@ -96,8 +96,11 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
           current->score -= MO_THREAT_TO;
       }
     } else if (type == ST_CAPTURE)
-      current->score =
-        MO_CAPHIST * GetCaptureHistory(picker->thread, move) / 256 + SEE_VALUE[TypeOf(board->squares[To(move)])];
+      current->score = MO_CAPHIST *
+                         (MO2_CAP_REPLY && picker->phase == GEN_NOISY_MOVES ? GetCaptureReplyHistory(ss, thread, move) :
+                                                                              GetCaptureHistory(picker->thread, move)) /
+                         256 +
+                       SEE_VALUE[TypeOf(board->squares[To(move)])];
 
     else if (type == ST_EVASION_CAP)
       current->score = 1e7 + SEE_VALUE[captured];

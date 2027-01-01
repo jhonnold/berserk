@@ -70,6 +70,8 @@ struct ThreadData {
 
   int16_t contCorrection[12][64][12][64];
 
+  int16_t capReply[12][64][12][64]; // MO2_CAP_REPLY: captures by the move they answer
+
   int action, calls;
   pthread_t nativeThread;
   pthread_mutex_t mutex;

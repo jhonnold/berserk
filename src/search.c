@@ -1193,6 +1193,7 @@ void SearchClearThread(ThreadData* thread) {
   memset(&thread->hh, 0, sizeof(thread->hh));
   memset(&thread->ch, 0, sizeof(thread->ch));
   memset(&thread->caph, 0, sizeof(thread->caph));
+  memset(&thread->capReply, 0, sizeof(thread->capReply));
   CorrectionClearPart(thread->idx, Threads.count);
   memset(&thread->contCorrection, 0, sizeof(thread->contCorrection));
 

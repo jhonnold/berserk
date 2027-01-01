@@ -61,6 +61,8 @@ void UpdateHistories(SearchStack* ss,
     PieceType captured = IsEP(bestMove) ? PAWN : TypeOf(board->squares[to]);
 
     AddHistoryHeuristic(&TH(thread, piece, to, defended, captured), inc);
+    if (MO2_CAP_REPLY && (ss - 1)->move)
+      AddHistoryHeuristic(CaptureReply(ss, thread, bestMove), inc);
   }
 
   // Update quiets
@@ -89,6 +91,8 @@ void UpdateHistories(SearchStack* ss,
     PieceType captured = IsEP(m) ? PAWN : TypeOf(board->squares[to]);
 
     AddHistoryHeuristic(&TH(thread, piece, to, defended, captured), -inc);
+    if (MO2_CAP_REPLY && (ss - 1)->move)
+      AddHistoryHeuristic(CaptureReply(ss, thread, m), -inc);
   }
 }
 
