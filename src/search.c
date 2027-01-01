@@ -795,8 +795,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
           continue;
         }
 
+        // a move of an attacked piece raises alpha two to four times as often at the same margin
+        const Score fpThreat = MP_FP_THREAT && GetBit(board->threatened, From(move)) ? 64 : 0;
         if (!inCheck && lmrDepth < FP_DEPTH &&
-            eval + FP_BASE + FP_SCALE * lmrDepth + MP_FP_HIST * Max(-128, Min(128, history / 64)) <= alpha)
+            eval + FP_BASE + FP_SCALE * lmrDepth + MP_FP_HIST * Max(-128, Min(128, history / 64)) + fpThreat <= alpha)
           skipQuiets = 1;
         // the quiets skipped here could score about the futility value, which is closer than what was searched
         if (MP_FP_RAISE && !inCheck && lmrDepth < FP_DEPTH && eval + FP_BASE + FP_SCALE * lmrDepth <= alpha)
