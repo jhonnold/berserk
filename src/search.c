@@ -850,6 +850,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       }
     }
 
+    // increase reduction for a late move that loses material
+    if (OT_LMR_LOSES_MATERIAL && depth > 1 && legalMoves > 1 && !SEE(board, move, 0))
+      R += 768;
+
     PlayMove(thread, ss, move);
 
     // apply extensions
