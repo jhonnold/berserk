@@ -28,6 +28,12 @@
 #include "tune.h"
 #include "types.h"
 
+// A capture of the piece that just made a quiet move: ordered 600 ahead of its score
+INLINE int LastMoverBonus(MovePicker* picker, Move move) {
+  const Move prev = (picker->ss - 1)->move;
+  return 600 * (prev && !IsCap(prev) && To(prev) == To(move));
+}
+
 INLINE Move Best(ScoredMove* current, ScoredMove* end) {
   ScoredMove* orig = current;
   ScoredMove* max  = current;
@@ -105,6 +111,9 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
     else if (type == ST_MVV)
       current->score = SEE_VALUE[captured] + 2000 * IsPromo(move);
 
+    if (MO2_LAST_MOVER && type == ST_CAPTURE && picker->phase == GEN_NOISY_MOVES)
+      current->score += LastMoverBonus(picker, move);
+
     current++;
   }
 }
@@ -129,6 +138,10 @@ Move NextMove(MovePicker* picker, Board* board, Bool skipQuiets) {
         Move move = Best(picker->current, picker->end);
         int score = picker->current->score;
         picker->current++;
+
+        // the bonus is for the order only, what counts as a good capture stays the same
+        if (MO2_LAST_MOVER)
+          score -= LastMoverBonus(picker, move);
 
         if (move == picker->hashMove)
           continue;
