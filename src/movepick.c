@@ -16,6 +16,7 @@
 
 #include "movepick.h"
 
+#include <limits.h>
 #include <stdio.h>
 
 #include "attacks.h"
@@ -27,6 +28,12 @@
 #include "see.h"
 #include "tune.h"
 #include "types.h"
+
+// A capture of the piece that just made a quiet move: ordered 600 ahead of its score
+INLINE int LastMoverBonus(MovePicker* picker, Move move) {
+  const Move prev = (picker->ss - 1)->move;
+  return 600 * (prev && !IsCap(prev) && To(prev) == To(move));
+}
 
 INLINE Move Best(ScoredMove* current, ScoredMove* end) {
   ScoredMove* orig = current;
@@ -61,6 +68,26 @@ static Move NextSafeCheck(MovePicker* picker, Board* board) {
   return NULL_MOVE;
 }
 
+// The squares from which a pawn, knight, bishop or rook of the side to move attacks a piece worth more than itself
+static void ThreatSquares(Board* board, BitBoard from[4]) {
+  const Color xstm   = board->xstm;
+  const BitBoard occ = OccBB(board, BOTH);
+  BitBoard queens    = PieceBB(board, QUEEN, xstm);
+  BitBoard majors    = queens | PieceBB(board, ROOK, xstm);
+  BitBoard pieces    = majors | PieceBB(board, KNIGHT, xstm) | PieceBB(board, BISHOP, xstm);
+
+  from[PAWN] = ShiftPawnCapE(pieces, xstm) | ShiftPawnCapW(pieces, xstm);
+
+  while (majors) {
+    const Square sq = PopLSB(&majors);
+    from[KNIGHT] |= GetKnightAttacks(sq);
+    from[BISHOP] |= GetBishopAttacks(sq, occ);
+  }
+
+  while (queens)
+    from[ROOK] |= GetRookAttacks(PopLSB(&queens), occ);
+}
+
 INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
   ScoredMove* current = picker->current;
   ThreadData* thread  = picker->thread;
@@ -70,6 +97,10 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
   const BitBoard minorThreats = pawnThreats | board->threatenedBy[KNIGHT] | board->threatenedBy[BISHOP];
   const BitBoard rookThreats  = minorThreats | board->threatenedBy[ROOK];
   const BitBoard threats[3]   = {pawnThreats, minorThreats, rookThreats};
+
+  BitBoard newThreats[4] = {0};
+  if (MO2_NEW_THREAT && type == ST_QUIET)
+    ThreatSquares(board, newThreats);
 
   while (current < picker->end) {
     const Move move          = current->move;
@@ -83,9 +114,15 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
       current->score = ((int) HH(thread, board->stm, move, board->threatened) * MO_HH + //
                         (int) (*(ss - 1)->ch)[pc][to] * MO_CH1 +                        //
                         (int) (*(ss - 2)->ch)[pc][to] * MO_CH2 +                        //
+                        (MO2_EVAL_CONT ? 20 * ECH(thread, (ss - 1)->move, move) : 0) +  //
                         (int) (*(ss - 4)->ch)[pc][to] * MO_CH4 +                        //
                         (int) (*(ss - 6)->ch)[pc][to] * MO_CH6) /
                        16;
+
+      // a safe move that starts to attack a more valuable piece
+      if (MO2_NEW_THREAT && pt < QUEEN && GetBit(newThreats[pt], to) && !GetBit(newThreats[pt], from) &&
+          (!GetBit(board->threatened, to) || SEE(board, move, 0)))
+        current->score += 20000;
 
       if (pt != PAWN && pt != KING) {
         const BitBoard danger = threats[Max(0, pt - BISHOP)];
@@ -95,15 +132,26 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
         if (GetBit(danger, to))
           current->score -= MO_THREAT_TO;
       }
+
+      // moves that lose material on a square the threat terms above accept (pawns, equal and king attackers)
+      if (MO2_SEE_LOSS && type == ST_QUIET && GetBit(board->threatened, to) &&
+          (pt == PAWN || pt == KING || !GetBit(threats[Max(0, pt - BISHOP)], to)) && !SEE(board, move, 0))
+        current->score -= 30000;
     } else if (type == ST_CAPTURE)
-      current->score =
-        MO_CAPHIST * GetCaptureHistory(picker->thread, move) / 256 + SEE_VALUE[TypeOf(board->squares[To(move)])];
+      current->score = MO_CAPHIST *
+                         (MO2_CAP_REPLY && picker->phase == GEN_NOISY_MOVES ? GetCaptureReplyHistory(ss, thread, move) :
+                                                                              GetCaptureHistory(picker->thread, move)) /
+                         256 +
+                       SEE_VALUE[TypeOf(board->squares[To(move)])];
 
     else if (type == ST_EVASION_CAP)
       current->score = 1e7 + SEE_VALUE[captured];
 
     else if (type == ST_MVV)
       current->score = SEE_VALUE[captured] + 2000 * IsPromo(move);
+
+    if (MO2_LAST_MOVER && type == ST_CAPTURE && picker->phase == GEN_NOISY_MOVES)
+      current->score += LastMoverBonus(picker, move);
 
     current++;
   }
@@ -130,11 +178,20 @@ Move NextMove(MovePicker* picker, Board* board, Bool skipQuiets) {
         int score = picker->current->score;
         picker->current++;
 
+        // the bonus is for the order only, what counts as a good capture stays the same
+        if (MO2_LAST_MOVER)
+          score -= LastMoverBonus(picker, move);
+
         if (move == picker->hashMove)
           continue;
 
-        else if (SEE(board, move, -score * MO_GOOD_CAPTURE / 64))
-          return move;
+        else if (SEE(board, move, -score * MO_GOOD_CAPTURE / 64)) {
+          if (!MO2_LATE_CAPTURE || score <= 0 || SEE(board, move, 0))
+            return move;
+
+          // it loses material and only its history makes it good: marked to wait for the killers and the counter
+          (picker->current - 1)->score = INT_MAX;
+        }
 
         *picker->endBad++ = *(picker->current - 1);
       }
@@ -158,6 +215,14 @@ Move NextMove(MovePicker* picker, Board* board, Bool skipQuiets) {
         return picker->counter;
       // fallthrough
     case GEN_QUIET_MOVES:
+      // the marked captures; the hash move in their place makes the bad noisy phase skip them
+      for (ScoredMove* late = picker->moves; MO2_LATE_CAPTURE && late != picker->endBad; late++)
+        if (late->score == INT_MAX) {
+          const Move move = late->move;
+          *late           = (ScoredMove) {.score = 0, .move = picker->hashMove};
+          return move;
+        }
+
       if (!skipQuiets) {
         picker->current = picker->endBad;
         picker->end     = AddQuietMoves(picker->current, board);
@@ -309,6 +374,17 @@ Move NextMove(MovePicker* picker, Board* board, Bool skipQuiets) {
     case PERFT_MOVES:
       if (picker->current != picker->end)
         return (picker->current++)->move;
+
+      picker->phase = NO_MORE_MOVES;
+      return NULL_MOVE;
+
+    case ROOT_MOVES:
+      while (picker->current != picker->end) {
+        Move move = Best(picker->current++, picker->end);
+
+        if (!skipQuiets || IsCap(move) || PromoPT(move) == QUEEN)
+          return move;
+      }
 
       picker->phase = NO_MORE_MOVES;
       return NULL_MOVE;

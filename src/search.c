@@ -143,8 +143,12 @@ INLINE Score StaticEval(ThreadData* thread,
 
   *rawEval       = ttHit && ttEval != EVAL_UNKNOWN ? ttEval : Evaluate(board, thread);
   ss->staticEval = ClampEval(*rawEval + GetCorrectionScore(board, ss));
+  if (MO2_EVAL_DIFF && !ttHit)
+    UpdateEvalDiff(ss, thread);
 
   Score eval = AdjustEvalOnFMR(board, ss->staticEval);
+  if (MO2_EVAL_CONT && !ttHit)
+    UpdateEvalContinuation(ss, thread);
 
   if (!ttHit)
     TTPut(tt, board->zobrist, -1, UNKNOWN, BOUND_UNKNOWN, NULL_MOVE, ss->ply, *rawEval, ttPv);
@@ -811,6 +815,8 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
   int legalMoves = 0, playedMoves = 0, skipQuiets = 0;
   InitNormalMovePicker(&mp, hashMove, thread, ss);
+  if (MO2_ROOT_NODES && isRoot && thread->depth > 1)
+    InitRootMovePicker(&mp, thread);
 
   while ((move = NextMove(&mp, board, skipQuiets))) {
     if (ss->skip == move)
@@ -1249,8 +1255,10 @@ static Bool ValidRootMove(ThreadData* thread, Move move) {
 void SearchClearThread(ThreadData* thread) {
   memset(&thread->counters, 0, sizeof(thread->counters));
   memset(&thread->hh, 0, sizeof(thread->hh));
+  memset(&thread->ech, 0, sizeof(thread->ech));
   memset(&thread->ch, 0, sizeof(thread->ch));
   memset(&thread->caph, 0, sizeof(thread->caph));
+  memset(&thread->capReply, 0, sizeof(thread->capReply));
   CorrectionClearPart(thread->idx, Threads.count);
   memset(&thread->contCorrection, 0, sizeof(thread->contCorrection));
 

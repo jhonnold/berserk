@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include "board.h"
+#include "eval.h"
 #include "move.h"
 #include "util.h"
 
@@ -61,6 +62,8 @@ void UpdateHistories(SearchStack* ss,
     PieceType captured = IsEP(bestMove) ? PAWN : TypeOf(board->squares[to]);
 
     AddHistoryHeuristic(&TH(thread, piece, to, defended, captured), inc);
+    if (MO2_CAP_REPLY && (ss - 1)->move)
+      AddHistoryHeuristic(CaptureReply(ss, thread, bestMove), inc);
   }
 
   // Update quiets
@@ -89,7 +92,23 @@ void UpdateHistories(SearchStack* ss,
     PieceType captured = IsEP(m) ? PAWN : TypeOf(board->squares[to]);
 
     AddHistoryHeuristic(&TH(thread, piece, to, defended, captured), -inc);
+    if (MO2_CAP_REPLY && (ss - 1)->move)
+      AddHistoryHeuristic(CaptureReply(ss, thread, m), -inc);
   }
+}
+
+// The quiet move that led to this node learns how it changed the mover's static eval. The median quiet
+// lowers it by about 80, so that is the neutral point. The entry is the one the parent reads: its threats.
+void UpdateEvalDiff(SearchStack* ss, ThreadData* thread) {
+  const Board* board = &thread->board;
+  const Move move    = (ss - 1)->move;
+
+  if (!move || IsCap(move) || IsPromo(move) || (ss - 1)->staticEval == EVAL_UNKNOWN)
+    return;
+
+  const BitBoard threatened = board->history[board->histPly - 1].threatened;
+  const int diff            = -(ss->staticEval + (ss - 1)->staticEval);
+  AddHistoryHeuristic(&HH(thread, board->xstm, move, threatened), MO2_EVAL_DIFF * Max(-600, Min(600, 6 * (diff + 80))));
 }
 
 void UpdateCorrection(Score raw, Score real, Depth depth, Board* board) {
@@ -101,6 +120,11 @@ void UpdateCorrection(Score raw, Score real, Depth depth, Board* board) {
   AddHistoryHeuristic(whiteCorrection, correction);
   int16_t* blackCorrection = &Correction.nonPawn[BLACK][board->nonPawnZobrist[BLACK] & CORRECTION_MASK];
   AddHistoryHeuristic(blackCorrection, correction);
+
+  if (MO2_CORR_PIECES) {
+    AddHistoryHeuristic(PiecesCorrection(board, 0), correction);
+    AddHistoryHeuristic(PiecesCorrection(board, 1), correction);
+  }
 }
 
 void UpdateContCorrection(Score raw, Score real, Depth depth, SearchStack* ss) {
@@ -116,6 +140,22 @@ void UpdateContCorrection(Score raw, Score real, Depth depth, SearchStack* ss) {
 
   if ((ss - 3)->move)
     AddHistoryHeuristic(&(*(ss - 3)->cont)[moving][to], correction);
+
+  for (int i = 0; MO2_CORR_CONT46 && i < 2; i++)
+    if ((ss - 4 - 2 * i)->move)
+      AddHistoryHeuristic(&CORR_CONT46((ss - 1)->move, (ss - 4 - 2 * i)->move, i), correction);
+}
+
+// The quiet reply that led to this node learns how it changed the mover's static eval, by the move it
+// answered. The median quiet lowers the eval by about 80, so that is the neutral point.
+void UpdateEvalContinuation(SearchStack* ss, ThreadData* thread) {
+  const Move reply = (ss - 1)->move;
+
+  if (!reply || !(ss - 2)->move || IsCap(reply) || IsPromo(reply) || (ss - 1)->staticEval == EVAL_UNKNOWN)
+    return;
+
+  const int diff = -(ss->staticEval + (ss - 1)->staticEval);
+  AddHistoryHeuristic(&ECH(thread, (ss - 2)->move, reply), Max(-1200, Min(1200, 12 * (diff + 80))));
 }
 
 // Zero this thread's slice of the shared tables
@@ -124,7 +164,12 @@ void CorrectionClearPart(int idx, int count) {
   const uint64_t end   = (idx + 1) * CORRECTION_SIZE / count;
   const uint64_t bytes = (end - begin) * sizeof(int16_t);
 
+  if (!idx)
+    memset(Correction.cont46, 0, sizeof(Correction.cont46));
+
   memset(Correction.pawn + begin, 0, bytes);
   memset(Correction.nonPawn[WHITE] + begin, 0, bytes);
   memset(Correction.nonPawn[BLACK] + begin, 0, bytes);
+  memset(Correction.pieces[0] + begin, 0, bytes);
+  memset(Correction.pieces[1] + begin, 0, bytes);
 }
