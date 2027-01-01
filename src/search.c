@@ -692,11 +692,14 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       rfpImproving   = Min(250, Max(-100, 2 * gain - 20));
     }
 
+    // a heavily reduced move is at a small depth already: more margin for each ply from the third to the fifth
+    const int rfpReduced = PR2_RFP_REDUCED * Min(3, Max(0, (ss - 1)->reduction - 2));
+
     // Reverse Futility Pruning
     // i.e. the static eval is so far above beta we prune
     if (depth <= RFP_DEPTH && !ss->skip && eval < TB_WIN_BOUND && eval >= beta &&
         eval - RFP_MARGIN * depth + rfpImproving * !opponentHasEasyCapture + RFP_DECLINING * opponentDeclining +
-            rfpParent + rfpNode + rfpCorrection >=
+            rfpParent + rfpNode + rfpCorrection - rfpReduced >=
           beta &&
         (!hashMove || GetHistory(ss, thread, hashMove) > RFP_HISTORY))
       return (eval + beta) / 2;
