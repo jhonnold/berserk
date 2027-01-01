@@ -412,6 +412,7 @@ void Search(ThreadData* thread) {
   Score lastScore       = 0;
   Score volatility      = 0; // running mean of the score's change from one iteration to the next
   Score lastDelta       = 0; // window size at the end of the last iteration
+  Score acceptLow       = 0; // extra room below the score after an iteration that ended on a fail high
 
   enum {
     searchOffset = 6
@@ -450,8 +451,10 @@ void Search(ThreadData* thread) {
                 OT_ASP_SWING * abs(thread->rootMoves[thread->multiPV].previousScore - score);
         if (OT2_ASP_PERSIST)
           delta = Max(delta, OT2_ASP_PERSIST * lastDelta / 8);
-        alpha = Max(score - delta, -CHECKMATE);
-        beta  = Min(score + delta, CHECKMATE);
+        // one in three iterations after an accepted fail high fails low, against one in five after an exact score
+        alpha     = Max(score - delta - acceptLow, -CHECKMATE);
+        acceptLow = 0;
+        beta      = Min(score + delta, CHECKMATE);
       }
 
       while (1) {
@@ -486,9 +489,10 @@ void Search(ThreadData* thread) {
         } else if (score >= beta) {
           // the move that led before is better than expected at full depth: nothing to decide, so the next
           // iteration starts around the new score
-          if (OT2_ASP_ACCEPT && searchDepth == thread->depth && abs(score) < TB_WIN_BOUND &&
+          if ((OT2_ASP_ACCEPT || OT3_ACCEPT_LOW) && searchDepth == thread->depth && abs(score) < TB_WIN_BOUND &&
               thread->rootMoves[thread->multiPV].move == lead) {
             thread->rootMoves[thread->multiPV].avgScore = score;
+            acceptLow                                   = OT3_ACCEPT_LOW;
             break;
           }
 
