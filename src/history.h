@@ -25,6 +25,7 @@
 #include "tune.h"
 #include "types.h"
 #include "util.h"
+#include "zobrist.h"
 
 // correction history entries, shared across all threads
 #define CORRECTION_SIZE 131072
@@ -33,6 +34,7 @@
 typedef struct {
   int16_t pawn[CORRECTION_SIZE] ALIGN;
   int16_t nonPawn[2][CORRECTION_SIZE] ALIGN;
+  int16_t pieces[2][CORRECTION_SIZE] ALIGN; // MO2_CORR_PIECES: minor pieces, major pieces
 } CorrectionHistory;
 
 #define CORRECTION_MASK (CORRECTION_SIZE - 1)
@@ -93,6 +95,20 @@ INLINE void UpdateCH(SearchStack* ss, Move move, int16_t bonus) {
 
 extern CorrectionHistory Correction;
 
+// Correction entry of the minor (0) or major (1) pieces of both sides together with both kings
+INLINE int16_t* PiecesCorrection(Board* board, int major) {
+  const Piece first = major ? WHITE_ROOK : WHITE_KNIGHT;
+  Key key           = board->stm ? ZOBRIST_SIDE_KEY : 0;
+
+  for (Piece piece = first; piece < first + 4; piece++)
+    for (BitBoard bb = board->pieces[piece]; bb;)
+      key ^= ZOBRIST_PIECES[piece][PopLSB(&bb)];
+  for (Piece king = WHITE_KING; king <= BLACK_KING; king++)
+    key ^= ZOBRIST_PIECES[king][LSB(board->pieces[king])];
+
+  return &Correction.pieces[major][key & CORRECTION_MASK];
+}
+
 INLINE Score GetCorrectionScore(Board* board, SearchStack* ss) {
   const int pawn  = Correction.pawn[board->pawnZobrist & CORRECTION_MASK];
   const int white = Correction.nonPawn[WHITE][board->nonPawnZobrist[WHITE] & CORRECTION_MASK];
@@ -100,7 +116,9 @@ INLINE Score GetCorrectionScore(Board* board, SearchStack* ss) {
   const int cont1 = (*(ss - 3)->cont)[Moving((ss - 1)->move)][To((ss - 1)->move)];
   const int cont2 = (*(ss - 2)->cont)[Moving((ss - 1)->move)][To((ss - 1)->move)];
 
-  return (CORR_PAWN * pawn + CORR_NON_PAWN * (white + black) + CORR_CONT1 * cont1 + CORR_CONT2 * cont2) / 8192;
+  const int pieces = MO2_CORR_PIECES ? 10 * *PiecesCorrection(board, 0) + 14 * *PiecesCorrection(board, 1) : 0;
+
+  return (CORR_PAWN * pawn + CORR_NON_PAWN * (white + black) + CORR_CONT1 * cont1 + CORR_CONT2 * cont2 + pieces) / 8192;
 }
 
 void UpdateHistories(SearchStack* ss,
