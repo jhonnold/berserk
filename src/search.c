@@ -865,6 +865,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       if (!improving)
         R += LMR_NOT_IMPROVING;
 
+      // reduce less when the correction raised the static eval, more when it lowered it
+      if (OT_LMR_CORRECTION_SIGN)
+        R -= 3 * Max(-128, Min(128, ss->staticEval - rawEval));
+
       // reduce these special quiets less
       if (killerOrCounter)
         R -= LMR_KILLER;
