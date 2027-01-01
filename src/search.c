@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "attacks.h"
 #include "board.h"
 #include "eval.h"
 #include "history.h"
@@ -525,6 +526,27 @@ void Search(ThreadData* thread) {
   }
 }
 
+// A safe quiet move that starts to attack a piece worth more than the mover, or an undefended piece other than a pawn
+static Bool MakesThreat(Board* board, Move move) {
+  const PieceType pt = TypeOf(Moving(move));
+  const Color xstm   = board->xstm;
+  if (pt == KING)
+    return 0;
+
+  // knights and bishops count as equal
+  BitBoard targets =
+    OccBB(board, xstm) & ~(board->threatened | PieceBB(board, PAWN, xstm) | PieceBB(board, KING, xstm));
+  for (PieceType p = pt == KNIGHT ? ROOK : pt + 1; p < KING; p++)
+    targets |= PieceBB(board, p, xstm);
+
+  const BitBoard occ = OccBB(board, BOTH) ^ Bit(From(move)) ^ Bit(To(move));
+  const BitBoard before =
+    pt == PAWN ? GetPawnAttacks(From(move), board->stm) : GetPieceAttacks(From(move), OccBB(board, BOTH), pt);
+  const BitBoard after = pt == PAWN ? GetPawnAttacks(To(move), board->stm) : GetPieceAttacks(To(move), occ, pt);
+
+  return (after & ~before & targets) && SEE(board, move, 0);
+}
+
 static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadData* thread, PV* pv, SearchStack* ss) {
   Board* board = &thread->board;
 
@@ -854,7 +876,11 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       if (MP_LMP_HIST && !IsCap(move))
         lmpMoves += lmpMoves * Max(-4096, Min(4096, history)) / 10240;
 
-      if (!isRoot && legalMoves >= lmpMoves)
+      // a late quiet that makes a new threat raises alpha four times as often: the count does not stop the quiets at it
+      const Bool lateThreat = PR2_NEW_THREAT && !isRoot && !inCheck && !skipQuiets && legalMoves >= lmpMoves &&
+                              !IsCap(move) && PromoPT(move) != QUEEN && MakesThreat(board, move);
+
+      if (!isRoot && legalMoves >= lmpMoves && !lateThreat)
         skipQuiets = 1;
 
       if (!IsCap(move) && PromoPT(move) != QUEEN) {
@@ -867,8 +893,11 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
         // a move of an attacked piece raises alpha two to four times as often at the same margin
         const Score fpThreat = MP_FP_THREAT && GetBit(board->threatened, From(move)) ? 64 : 0;
-        if (!inCheck && lmrDepth < FP_DEPTH &&
-            eval + FP_BASE + FP_SCALE * lmrDepth + MP_FP_HIST * Max(-128, Min(128, history / 64)) + fpThreat <= alpha)
+        const Score fpValue =
+          eval + FP_BASE + FP_SCALE * lmrDepth + MP_FP_HIST * Max(-128, Min(128, history / 64)) + fpThreat;
+        // a new threat is worth 96 more here
+        if (!inCheck && lmrDepth < FP_DEPTH && fpValue <= alpha &&
+            !(PR2_NEW_THREAT && !skipQuiets && fpValue + 96 > alpha && MakesThreat(board, move)))
           skipQuiets = 1;
         // the quiets skipped here could score about the futility value, which is closer than what was searched
         if (MP_FP_RAISE && !inCheck && lmrDepth < FP_DEPTH && eval + FP_BASE + FP_SCALE * lmrDepth <= alpha)
