@@ -400,6 +400,7 @@ void Search(ThreadData* thread) {
   Bool mainThread = !thread->idx;
 
   thread->depth          = 0;
+  thread->leadAge        = 0;
   thread->completedDepth = 0;
   ResetAccumulator(board->accumulators, board, WHITE);
   ResetAccumulator(board->accumulators, board, BLACK);
@@ -508,6 +509,7 @@ void Search(ThreadData* thread) {
         break;
 
       SortRootMoves(thread, 0);
+      thread->leadAge = thread->rootMoves[thread->multiPV].move == lead ? thread->leadAge + 1 : 0;
 
       if (OT2_ASP_PERSIST && thread->depth >= 5)
         lastDelta = delta;
@@ -1159,6 +1161,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       // increase reduction at expected all nodes when a deeper search already gave an upper bound
       if (OT_LMR_TT_UPPER && !isPV && !cutnode && ttDepth > depth && ttBound == BOUND_UPPER)
         R += 512;
+
+      // reduce the other root moves more the longer the same move has led
+      if (OT3_ROOT_STABLE && isRoot)
+        R += 16 * OT3_ROOT_STABLE * Min(8, thread->leadAge);
 
       // prevent dropping into QS, extending, or reducing all extensions
       R             = Min(newDepth, Max(ReductionPlies(R), 1));

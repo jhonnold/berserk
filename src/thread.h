@@ -61,6 +61,7 @@ struct ThreadData {
   Score contempt[2];
   Score previousScore;
   int numRootMoves;
+  int leadAge; // OT3_ROOT_STABLE: iterations since the leading root move last changed
   RootMove rootMoves[MAX_MOVES];
 
   Move counters[12][64];         // counter move butterfly table
