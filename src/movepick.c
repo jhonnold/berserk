@@ -16,6 +16,7 @@
 
 #include "movepick.h"
 
+#include <limits.h>
 #include <stdio.h>
 
 #include "attacks.h"
@@ -133,8 +134,13 @@ Move NextMove(MovePicker* picker, Board* board, Bool skipQuiets) {
         if (move == picker->hashMove)
           continue;
 
-        else if (SEE(board, move, -score * MO_GOOD_CAPTURE / 64))
-          return move;
+        else if (SEE(board, move, -score * MO_GOOD_CAPTURE / 64)) {
+          if (!MO2_LATE_CAPTURE || score <= 0 || SEE(board, move, 0))
+            return move;
+
+          // it loses material and only its history makes it good: marked to wait for the killers and the counter
+          (picker->current - 1)->score = INT_MAX;
+        }
 
         *picker->endBad++ = *(picker->current - 1);
       }
@@ -158,6 +164,14 @@ Move NextMove(MovePicker* picker, Board* board, Bool skipQuiets) {
         return picker->counter;
       // fallthrough
     case GEN_QUIET_MOVES:
+      // the marked captures; the hash move in their place makes the bad noisy phase skip them
+      for (ScoredMove* late = picker->moves; MO2_LATE_CAPTURE && late != picker->endBad; late++)
+        if (late->score == INT_MAX) {
+          const Move move = late->move;
+          *late           = (ScoredMove) {.score = 0, .move = picker->hashMove};
+          return move;
+        }
+
       if (!skipQuiets) {
         picker->current = picker->endBad;
         picker->end     = AddQuietMoves(picker->current, board);
