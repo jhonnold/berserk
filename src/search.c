@@ -776,7 +776,12 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     R += LMR_NOISY_HASH * (IsCap(hashMove) || IsPromo(hashMove)); // increase reduction if hash move is noisy
 
     if (bestScore > -TB_WIN_BOUND) {
-      if (!isRoot && legalMoves >= LMP[improving][depth])
+      // stop sooner at a quiet with bad history, later at one with good history
+      int lmpMoves = LMP[improving][depth];
+      if (MP_LMP_HIST && !IsCap(move))
+        lmpMoves += lmpMoves * Max(-4096, Min(4096, history)) / 10240;
+
+      if (!isRoot && legalMoves >= lmpMoves)
         skipQuiets = 1;
 
       if (!IsCap(move) && PromoPT(move) != QUEEN) {
