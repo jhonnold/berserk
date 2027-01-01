@@ -133,6 +133,9 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
           current->score -= MO_THREAT_TO;
       }
 
+      if (MO3_EVAL_PAWN)
+        current->score += 34 * PAH(thread, board->pawnZobrist, move) / 16;
+
       // moves that lose material on a square the threat terms above accept (pawns, equal and king attackers)
       if (MO2_SEE_LOSS && type == ST_QUIET && GetBit(board->threatened, to) &&
           (pt == PAWN || pt == KING || !GetBit(threats[Max(0, pt - BISHOP)], to)) && !SEE(board, move, 0))

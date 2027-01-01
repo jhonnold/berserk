@@ -73,6 +73,8 @@ struct ThreadData {
 
   int16_t capReply[12][64][12][64]; // MO2_CAP_REPLY: captures by the move they answer
 
+  int16_t pawnEval[1024][12][64]; // MO3_EVAL_PAWN: what a quiet did to the static eval, by pawn structure
+
   int action, calls;
   pthread_t nativeThread;
   pthread_mutex_t mutex;

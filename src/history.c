@@ -127,6 +127,20 @@ void UpdateCorrection(Score raw, Score real, Depth depth, Board* board) {
   }
 }
 
+// The quiet move that led to this node learns how it changed the mover's static eval under the pawn structure it
+// was played in. The median quiet lowers the eval by about 80, so that is the neutral point.
+void UpdatePawnEval(SearchStack* ss, ThreadData* thread) {
+  const Board* board = &thread->board;
+  const Move move    = (ss - 1)->move;
+
+  if (!move || IsCap(move) || IsPromo(move) || (ss - 1)->staticEval == EVAL_UNKNOWN)
+    return;
+
+  const Key pawns = board->history[board->histPly - 1].pawnZobrist;
+  const int diff  = -(ss->staticEval + (ss - 1)->staticEval);
+  AddHistoryHeuristic(&PAH(thread, pawns, move), Max(-1200, Min(1200, 12 * (diff + 80))));
+}
+
 void UpdateContCorrection(Score raw, Score real, Depth depth, SearchStack* ss) {
   if (!(ss - 1)->move)
     return;
