@@ -789,6 +789,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
         if (!inCheck && lmrDepth < FP_DEPTH && eval + FP_BASE + FP_SCALE * lmrDepth <= alpha)
           skipQuiets = 1;
+        // the quiets skipped here could score about the futility value, which is closer than what was searched
+        if (MP_FP_RAISE && !inCheck && lmrDepth < FP_DEPTH && eval + FP_BASE + FP_SCALE * lmrDepth <= alpha)
+          bestScore = Max(bestScore, eval + FP_BASE + FP_SCALE * lmrDepth);
 
         if (!SEE(board, move, STATIC_PRUNE[0][lmrDepth]))
           continue;
