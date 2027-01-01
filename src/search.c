@@ -158,6 +158,29 @@ INLINE Score StaticEval(ThreadData* thread,
   return eval;
 }
 
+// Whether a quiet move starts to attack a piece worth more than the one moved and is not lost where it lands
+static Bool NewThreat(Board* board, Move move) {
+  const PieceType pt = TypeOf(Moving(move));
+  const Square from = From(move), to = To(move);
+  const BitBoard occ = OccBB(board, BOTH);
+
+  if (pt >= QUEEN)
+    return 0;
+
+  BitBoard targets = PieceBB(board, QUEEN, board->xstm);
+  if (pt < ROOK)
+    targets |= PieceBB(board, ROOK, board->xstm);
+  if (pt == PAWN)
+    targets |= PieceBB(board, KNIGHT, board->xstm) | PieceBB(board, BISHOP, board->xstm);
+
+  if (pt == PAWN)
+    targets &= GetPawnAttacks(to, board->stm);
+  else
+    targets &= GetPieceAttacks(to, occ ^ Bit(from), pt) & ~GetPieceAttacks(from, occ, pt);
+
+  return targets && (!GetBit(board->threatened, to) || SEE(board, move, 0));
+}
+
 // Record move on the search stack, count the node and play it
 INLINE void PlayMove(ThreadData* thread, SearchStack* ss, Move move) {
   Board* board = &thread->board;
@@ -948,6 +971,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     // increase reduction for a late move that loses material
     if (OT_LMR_LOSES_MATERIAL && depth > 1 && legalMoves > 1 && !SEE(board, move, 0))
       R += 768;
+
+    // reduce a quiet that makes a new threat less
+    if (MO3_LMR_THREAT && depth > 1 && legalMoves > 1 && !IsCap(move) && NewThreat(board, move))
+      R -= 1024;
 
     PlayMove(thread, ss, move);
 
