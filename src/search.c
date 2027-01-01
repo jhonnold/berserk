@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "attacks.h"
 #include "board.h"
 #include "eval.h"
 #include "history.h"
@@ -525,6 +526,34 @@ void Search(ThreadData* thread) {
   }
 }
 
+// A safe quiet move that starts to attack a piece worth more than the mover, or an undefended piece other than a pawn
+static Bool MakesThreat(Board* board, Move move) {
+  const PieceType pt = TypeOf(Moving(move));
+  const Color xstm   = board->xstm;
+  if (pt == KING)
+    return 0;
+
+  // knights and bishops count as equal
+  BitBoard targets =
+    OccBB(board, xstm) & ~(board->threatened | PieceBB(board, PAWN, xstm) | PieceBB(board, KING, xstm));
+  for (PieceType p = pt == KNIGHT ? ROOK : pt + 1; p < KING; p++)
+    targets |= PieceBB(board, p, xstm);
+
+  const BitBoard occ = OccBB(board, BOTH) ^ Bit(From(move)) ^ Bit(To(move));
+  const BitBoard before =
+    pt == PAWN ? GetPawnAttacks(From(move), board->stm) : GetPieceAttacks(From(move), OccBB(board, BOTH), pt);
+  const BitBoard after = pt == PAWN ? GetPawnAttacks(To(move), board->stm) : GetPieceAttacks(To(move), occ, pt);
+
+  return (after & ~before & targets) && SEE(board, move, 0);
+}
+
+// Attacked by a less valuable piece, or attacked and undefended
+static Bool IsHanging(Board* board, Square sq) {
+  return GetBit(board->threatened, sq) &&
+         (GetBit(OpponentsEasyCaptures(board), sq) ||
+          !(AttacksToSquare(board, sq, OccBB(board, BOTH)) & OccBB(board, board->stm)));
+}
+
 static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadData* thread, PV* pv, SearchStack* ss) {
   Board* board = &thread->board;
 
@@ -692,11 +721,17 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       rfpImproving   = Min(250, Max(-100, 2 * gain - 20));
     }
 
+    // a correction that raised the eval does not count for RFP, or counts against it
+    const int rfpRaised = PR2_RFP_RAW * Max(0, ss->staticEval - rawEval);
+
+    // a heavily reduced move is at a small depth already: more margin for each ply from the third to the fifth
+    const int rfpReduced = PR2_RFP_REDUCED * Min(3, Max(0, (ss - 1)->reduction - 2));
+
     // Reverse Futility Pruning
     // i.e. the static eval is so far above beta we prune
     if (depth <= RFP_DEPTH && !ss->skip && eval < TB_WIN_BOUND && eval >= beta &&
         eval - RFP_MARGIN * depth + rfpImproving * !opponentHasEasyCapture + RFP_DECLINING * opponentDeclining +
-            rfpParent + rfpNode + rfpCorrection >=
+            rfpParent + rfpNode + rfpCorrection - rfpRaised - rfpReduced >=
           beta &&
         (!hashMove || GetHistory(ss, thread, hashMove) > RFP_HISTORY))
       return (eval + beta) / 2;
@@ -850,11 +885,24 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       int lmpMoves = LMP[improving][depth];
       if (MP_LMP_EVAL && !inCheck)
         lmpMoves += lmpMoves * Max(-50, Min(100, eval - alpha)) / 150;
+      // only more moves, up to three times as many (at strength 4) when the eval is 100 above alpha
+      if (PR2_LMP_ABOVE && !inCheck)
+        lmpMoves += lmpMoves * PR2_LMP_ABOVE * Max(0, Min(100, eval - alpha)) / 200;
+      // only fewer moves, down to a third (at strength 4) when the eval is 100 below alpha
+      if (PR2_LMP_BELOW && !inCheck)
+        lmpMoves += lmpMoves * PR2_LMP_BELOW * Max(-100, Min(0, eval - alpha)) / 600;
       // stop sooner at a quiet with bad history, later at one with good history
       if (MP_LMP_HIST && !IsCap(move))
         lmpMoves += lmpMoves * Max(-4096, Min(4096, history)) / 10240;
 
-      if (!isRoot && legalMoves >= lmpMoves)
+      // a late quiet that makes a new threat raises alpha four times as often: the count does not stop the quiets at it
+      const Bool lateThreat = PR2_NEW_THREAT && !isRoot && !inCheck && !skipQuiets && legalMoves >= lmpMoves &&
+                              !IsCap(move) && PromoPT(move) != QUEEN && MakesThreat(board, move);
+      // a late move of a hanging piece raises alpha three times as often: the count does not stop the quiets at it
+      const Bool lateRescue = PR2_LMP_HANGING && !isRoot && !inCheck && !skipQuiets && legalMoves >= lmpMoves &&
+                              !IsCap(move) && PromoPT(move) != QUEEN && IsHanging(board, From(move));
+
+      if (!isRoot && legalMoves >= lmpMoves && !lateThreat && !lateRescue)
         skipQuiets = 1;
 
       if (!IsCap(move) && PromoPT(move) != QUEEN) {
@@ -867,8 +915,11 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
         // a move of an attacked piece raises alpha two to four times as often at the same margin
         const Score fpThreat = MP_FP_THREAT && GetBit(board->threatened, From(move)) ? 64 : 0;
-        if (!inCheck && lmrDepth < FP_DEPTH &&
-            eval + FP_BASE + FP_SCALE * lmrDepth + MP_FP_HIST * Max(-128, Min(128, history / 64)) + fpThreat <= alpha)
+        const Score fpValue =
+          eval + FP_BASE + FP_SCALE * lmrDepth + MP_FP_HIST * Max(-128, Min(128, history / 64)) + fpThreat;
+        // a new threat is worth 96 more here
+        if (!inCheck && lmrDepth < FP_DEPTH && fpValue <= alpha &&
+            !(PR2_NEW_THREAT && !skipQuiets && fpValue + 96 > alpha && MakesThreat(board, move)))
           skipQuiets = 1;
         // the quiets skipped here could score about the futility value, which is closer than what was searched
         if (MP_FP_RAISE && !inCheck && lmrDepth < FP_DEPTH && eval + FP_BASE + FP_SCALE * lmrDepth <= alpha)
@@ -879,7 +930,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
         if (MP_SEE_QUIET_CAP && !isRoot && lmrDepth <= 12)
           seeMargin = Max(seeMargin, -200);
 
-        if (!SEE(board, move, seeMargin))
+        // from this reduced depth on, a quiet that gives up material is left to the search
+        const Bool seeDeep = PR2_SEE_DEEP && lmrDepth >= PR2_SEE_DEEP;
+        if (!seeDeep && !SEE(board, move, seeMargin))
           continue;
       } else {
         // losing captures come last; at depth they help no more often than the quiets skipped before them
@@ -1202,6 +1255,10 @@ static Score Quiesce(Score alpha, Score beta, Depth depth, ThreadData* thread, S
       Score futile = futility;
       if (MP_QS_CAP_HIST && !inCheck && mp.phase != QS_PLAY_QUIET_CHECKS)
         futile += Max(-QS_FUTILITY, GetCaptureHistory(thread, move) / 32);
+
+      // an even trade of pieces beats the margin more often the larger they are
+      if (PR2_QS_TRADE && !inCheck && mp.phase != QS_PLAY_QUIET_CHECKS)
+        futile += PR2_QS_TRADE * (SEE_VALUE[TypeOf(board->squares[To(move)])] - SEE_VALUE[PAWN]) / 8;
 
       if (!inCheck && mp.phase != QS_PLAY_QUIET_CHECKS && futile <= alpha && !SEE(board, move, 1)) {
         bestScore = Max(bestScore, futile);
