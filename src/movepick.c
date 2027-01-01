@@ -117,15 +117,14 @@ static void ThreatSquares(Board* board, BitBoard from[4]) {
 // that failed from about the same depth goes late. Otherwise the child's static eval says what the move did to ours:
 // 140 per point, and less for having an entry, as most moves with one were tried before and failed.
 static int ChildTTScore(MovePicker* picker, Board* board, Move move) {
-  Bool hit, pv = 0;
-  Move reply;
-  Score score, eval;
-  Depth depth;
-  HashBound bound;
-  TTProbe(KeyAfter(board, move), picker->ss->ply + 1, &hit, &reply, &score, &eval, &depth, &bound, &pv);
-
-  if (!hit)
+  TTEntry* const tt = TTPeek(KeyAfter(board, move));
+  if (!tt)
     return 0;
+
+  const Score score     = TTScore(tt, picker->ss->ply + 1);
+  const Score eval      = TTEval(tt);
+  const Depth depth     = TTDepth(tt);
+  const HashBound bound = TTBound(tt);
 
   const Score staticEval = picker->ss->staticEval;
   int order              = 0;
@@ -153,7 +152,8 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
   if (MO2_NEW_THREAT && type == ST_QUIET)
     ThreatSquares(board, newThreats);
 
-  const Bool childTT = MO3_CHILD_TT && type == ST_QUIET && picker->depth >= 4;
+  // MO4_CHILD_CUT: only at PV and expected cut nodes, where the order decides how soon the node ends
+  const Bool childTT = type == ST_QUIET && picker->depth >= 4 && (MO3_CHILD_TT || (MO4_CHILD_CUT && picker->cutOrPV));
   for (ScoredMove* m = current; childTT && m < picker->end; m++)
     TTPrefetch(KeyAfter(board, m->move));
 
