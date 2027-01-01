@@ -964,8 +964,8 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       if (OT_LMR_BELOW_ALPHA && !inCheck && ss->staticEval < alpha)
         R += 3 * Min(256, alpha - ss->staticEval);
 
-      // increase reduction if our eval is declining
-      if (!improving)
+      // increase reduction if our eval is declining, which is not known in check
+      if (!improving && !(OT2_LMR_EVASIONS && inCheck))
         R += LMR_NOT_IMPROVING;
 
       // reduce less when the correction raised the static eval, more when it lowered it
