@@ -645,6 +645,11 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       depth--;
   }
 
+  // A cut node whose noisy TT move already failed high clear of beta nearly always does so again a ply shallower
+  if (NP_CUT_NOISY && cutnode && !inCheck && depth >= 6 && (IsCap(hashMove) || IsPromo(hashMove)) &&
+      ttBound == BOUND_LOWER && ttScore != UNKNOWN && ttScore >= beta + 30)
+    depth--;
+
   MovePicker mp;
   if (!isPV && !inCheck) {
     const Bool opponentHasEasyCapture = !!OpponentsEasyCaptures(board);
