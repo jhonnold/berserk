@@ -155,7 +155,7 @@ INLINE Score StaticEval(ThreadData* thread,
   Score eval = AdjustEvalOnFMR(board, ss->staticEval);
   if (MO2_EVAL_CONT && !ttHit)
     UpdateEvalContinuation(ss, thread);
-  if (MO3_EVAL_FOLLOW && !ttHit)
+  if ((MO3_EVAL_FOLLOW || MO4_EVAL_REPLY) && !ttHit)
     UpdateEvalFollow(ss);
 
   if (!ttHit)
