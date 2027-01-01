@@ -145,6 +145,8 @@ INLINE Score StaticEval(ThreadData* thread,
   ss->staticEval = ClampEval(*rawEval + GetCorrectionScore(board, ss));
   if (MO2_EVAL_DIFF && !ttHit)
     UpdateEvalDiff(ss, thread);
+  if (MO3_EVAL_PIECE && !ttHit)
+    UpdatePieceEval(ss, thread);
 
   Score eval = AdjustEvalOnFMR(board, ss->staticEval);
   if (MO2_EVAL_CONT && !ttHit)
@@ -1292,6 +1294,7 @@ void SearchClearThread(ThreadData* thread) {
   memset(&thread->counters, 0, sizeof(thread->counters));
   memset(&thread->hh, 0, sizeof(thread->hh));
   memset(&thread->ech, 0, sizeof(thread->ech));
+  memset(&thread->pieceEval, 0, sizeof(thread->pieceEval));
   memset(&thread->ch, 0, sizeof(thread->ch));
   memset(&thread->caph, 0, sizeof(thread->caph));
   memset(&thread->capReply, 0, sizeof(thread->capReply));

@@ -111,6 +111,20 @@ void UpdateEvalDiff(SearchStack* ss, ThreadData* thread) {
   AddHistoryHeuristic(&HH(thread, board->xstm, move, threatened), MO2_EVAL_DIFF * Max(-600, Min(600, 6 * (diff + 80))));
 }
 
+// The quiet move that led to this node learns how it changed the mover's static eval, in a small table of its own
+// by piece, square and threats. The median quiet lowers the eval by 90, so that is the neutral point.
+void UpdatePieceEval(SearchStack* ss, ThreadData* thread) {
+  const Board* board = &thread->board;
+  const Move move    = (ss - 1)->move;
+
+  if (!move || IsCap(move) || IsPromo(move) || (ss - 1)->staticEval == EVAL_UNKNOWN)
+    return;
+
+  const BitBoard threatened = board->history[board->histPly - 1].threatened;
+  const int diff            = -(ss->staticEval + (ss - 1)->staticEval);
+  AddHistoryHeuristic(&PEH(thread, move, threatened), Max(-1200, Min(1200, 12 * (diff + 90))));
+}
+
 void UpdateCorrection(Score raw, Score real, Depth depth, Board* board) {
   const int16_t correction = Min(CORR_MAX, Max(-CORR_MAX, CORR_UPDATE * (real - raw) * depth));
   int16_t* pawnCorrection  = &Correction.pawn[board->pawnZobrist & CORRECTION_MASK];

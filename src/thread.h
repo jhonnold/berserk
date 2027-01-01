@@ -71,6 +71,8 @@ struct ThreadData {
   int16_t contCorrection[12][64][12][64];
   int16_t ech[12][64][12][64]; // MO2_EVAL_CONT: what a reply to a move did to the static eval
 
+  int16_t pieceEval[12][64][2][2]; // MO3_EVAL_PIECE: what a quiet did to the static eval (piece - to - threatened)
+
   int16_t capReply[12][64][12][64]; // MO2_CAP_REPLY: captures by the move they answer
 
   int action, calls;
