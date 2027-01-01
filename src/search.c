@@ -1161,7 +1161,18 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
         R += 512;
 
       // prevent dropping into QS, extending, or reducing all extensions
-      R             = Min(newDepth, Max(ReductionPlies(R), 1));
+      R = Min(newDepth, Max(ReductionPlies(R), 1));
+
+      // a quiet whose TT entry fails to beat alpha from one ply (up to MO4_LMR_REFUTED) less than it would get now
+      // gets the depth of that entry, which ends its search at once. It is searched again once more plies are due
+      if (MO4_LMR_REFUTED && !isPV && depth >= 6 && !IsCap(move)) {
+        TTEntry* const child = TTPeek(board->zobrist);
+        if (child && (TTBound(child) & BOUND_LOWER) && child->score != UNKNOWN &&
+            -TTScore(child, ss->ply + 1) <= alpha && TTDepth(child) < newDepth - R &&
+            TTDepth(child) >= newDepth - R - MO4_LMR_REFUTED)
+          R = newDepth - TTDepth(child);
+      }
+
       ss->reduction = R;
 
       Depth lmrDepth = newDepth - R;
