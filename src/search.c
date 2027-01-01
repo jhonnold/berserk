@@ -656,11 +656,17 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     if ((ss - 1)->reduction >= 1 && depth >= 2 && ss->staticEval + (ss - 1)->staticEval > DECLINE_MARGIN)
       depth--;
 
+    // the improving bonus follows the size of the gain over two plies, and turns negative without one
+    int rfpImproving = RFP_IMPROVING * improving;
+    if (NP_RFP_IMP && ss->ply >= 2) {
+      const int gain = (ss - 2)->staticEval == EVAL_UNKNOWN ? 120 : ss->staticEval - (ss - 2)->staticEval;
+      rfpImproving   = Min(250, Max(-100, 2 * gain - 20));
+    }
+
     // Reverse Futility Pruning
     // i.e. the static eval is so far above beta we prune
     if (depth <= RFP_DEPTH && !ss->skip && eval < TB_WIN_BOUND && eval >= beta &&
-        eval - RFP_MARGIN * depth + RFP_IMPROVING * (improving && !opponentHasEasyCapture) +
-            RFP_DECLINING * opponentDeclining >=
+        eval - RFP_MARGIN * depth + rfpImproving * !opponentHasEasyCapture + RFP_DECLINING * opponentDeclining >=
           beta &&
         (!hashMove || GetHistory(ss, thread, hashMove) > RFP_HISTORY))
       return (eval + beta) / 2;
