@@ -1079,6 +1079,13 @@ static Score Quiesce(Score alpha, Score beta, Depth depth, ThreadData* thread, S
 
       if (!SEE(board, move, 0))
         continue;
+
+      // the further alpha is above the eval, the more material a capture has to win
+      if (MP_QS_GAIN && !inCheck && mp.phase != QS_PLAY_QUIET_CHECKS && alpha > eval + 150 &&
+          !SEE(board, move, Min(500, 3 * (alpha - eval - 150) / 8))) {
+        bestScore = Max(bestScore, futility);
+        continue;
+      }
     }
 
     if (!IsCap(move) && numQuiets < 64)
