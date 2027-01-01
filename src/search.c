@@ -593,6 +593,11 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       (ttBound & (ttScore >= beta ? BOUND_LOWER : BOUND_UPPER)))
     return ttScore;
 
+  // at a cut node a lower bound from up to 4 plies less is enough when it beats beta by 50 per missing ply
+  if (NP_TT_MARGIN && cutnode && (ttBound & BOUND_LOWER) && ttDepth < depth && ttDepth >= depth - 4 &&
+      abs(ttScore) < TB_WIN_BOUND && ttScore >= beta + 50 * (depth - ttDepth))
+    return ttScore;
+
   // tablebase - we do not do this at root
   if (!isRoot && !ss->skip) {
     unsigned tbResult = TBProbe(board);
@@ -640,10 +645,17 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
   // IIR by Ed Schroder
   // http://talkchess.com/forum3/viewtopic.php?f=7&t=74769&sid=64085e3396554f0fba414404445b3120
-  if (!(ss->skip || inCheck)) {
+  // Not at a cut node whose TT entry failed low: it has no move because none was good, and it needs its depth
+  const Bool noIIR = NP_IIR_UPPER && cutnode && ttBound == BOUND_UPPER && ttScore <= alpha;
+  if (!(ss->skip || inCheck || noIIR)) {
     if ((isPV || cutnode) && depth >= IIR_DEPTH && !hashMove)
       depth--;
   }
+
+  // A cut node whose noisy TT move already failed high clear of beta nearly always does so again a ply shallower
+  if (NP_CUT_NOISY && cutnode && !inCheck && depth >= 6 && (IsCap(hashMove) || IsPromo(hashMove)) &&
+      ttBound == BOUND_LOWER && ttScore != UNKNOWN && ttScore >= beta + 30)
+    depth--;
 
   MovePicker mp;
   if (!isPV && !inCheck) {
@@ -653,14 +665,31 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     if ((ss - 1)->reduction >= 3 && !opponentDeclining)
       depth++;
 
-    if ((ss - 1)->reduction >= 1 && depth >= 2 && ss->staticEval + (ss - 1)->staticEval > DECLINE_MARGIN)
-      depth--;
+    // a parent reduction of 1 is no reduction, and after a large one a second ply can go
+    if ((ss - 1)->reduction >= 1 + NP_HIND_RED && depth >= 2 && ss->staticEval + (ss - 1)->staticEval > DECLINE_MARGIN)
+      depth -= 1 + (NP_HIND_RED && (ss - 1)->reduction >= 3 && depth >= 6);
+
+    // RFP errs most below a move the parent did not reduce and least below one it reduced a lot
+    const int rfpParent = NP_RFP_PARENT ? 60 * Min(Max((ss - 1)->reduction, 1), 5) - 120 : 0;
+
+    // RFP is wrong far more often where a fail low is expected than at cut nodes
+    const int rfpNode = NP_RFP_ALL ? (cutnode ? 40 : -100) : 0;
+
+    // the search result moves further in the direction of the eval correction than the correction itself
+    const int rfpCorrection = NP_RFP_CORR ? 2 * (ss->staticEval - rawEval) : 0;
+
+    // the improving bonus follows the size of the gain over two plies, and turns negative without one
+    int rfpImproving = RFP_IMPROVING * improving;
+    if (NP_RFP_IMP && ss->ply >= 2) {
+      const int gain = (ss - 2)->staticEval == EVAL_UNKNOWN ? 120 : ss->staticEval - (ss - 2)->staticEval;
+      rfpImproving   = Min(250, Max(-100, 2 * gain - 20));
+    }
 
     // Reverse Futility Pruning
     // i.e. the static eval is so far above beta we prune
     if (depth <= RFP_DEPTH && !ss->skip && eval < TB_WIN_BOUND && eval >= beta &&
-        eval - RFP_MARGIN * depth + RFP_IMPROVING * (improving && !opponentHasEasyCapture) +
-            RFP_DECLINING * opponentDeclining >=
+        eval - RFP_MARGIN * depth + rfpImproving * !opponentHasEasyCapture + RFP_DECLINING * opponentDeclining +
+            rfpParent + rfpNode + rfpCorrection >=
           beta &&
         (!hashMove || GetHistory(ss, thread, hashMove) > RFP_HISTORY))
       return (eval + beta) / 2;
@@ -673,6 +702,17 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
         return 0;
 
       if (score <= alpha)
+        return score;
+    }
+
+    // At a cut node that stands below beta, a qsearch that still reaches beta is right as often as the full search
+    if (NP_QS_CUT && cutnode && depth >= 3 && eval < beta && !ss->skip) {
+      score = Quiesce(alpha, beta, 0, thread, ss);
+
+      if (LoadRlx(Threads.stop))
+        return 0;
+
+      if (score >= beta)
         return score;
     }
 
@@ -712,6 +752,24 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
         if (verify >= beta)
           return score;
+      }
+    }
+
+    // ProbCut with the TT move, quiet or not: where it failed high before, a search 4 plies shallower that clears
+    // beta by 50 ends a cut node
+    if (NP_PC_TT_MOVE && cutnode && depth >= 6 && !ss->skip && (ttBound & BOUND_LOWER) && ttScore >= beta + 20 &&
+        abs(ttScore) < TB_WIN_BOUND && IsPseudoLegal(hashMove, board) && IsLegal(hashMove, board)) {
+      PlayMove(thread, ss, hashMove);
+      score = -Negamax(-beta - 50, -beta - 49, depth - 4, 0, thread, pv, ss + 1);
+      UndoMove(hashMove, board);
+
+      if (LoadRlx(Threads.stop))
+        return 0;
+
+      if (score >= beta + 50) {
+        if (ttDepth < depth - 3)
+          TTPut(tt, board->zobrist, depth - 3, score, BOUND_LOWER, hashMove, ss->ply, rawEval, ttPv);
+        return score;
       }
     }
 
