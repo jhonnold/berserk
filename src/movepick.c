@@ -26,8 +26,10 @@
 #include "move.h"
 #include "movegen.h"
 #include "see.h"
+#include "transposition.h"
 #include "tune.h"
 #include "types.h"
+#include "zobrist.h"
 
 // A capture of the piece that just made a quiet move: ordered 600 ahead of its score
 INLINE int LastMoverBonus(MovePicker* picker, Move move) {
@@ -48,6 +50,22 @@ INLINE Move Best(ScoredMove* current, ScoredMove* end) {
   *max            = temp;
 
   return orig->move;
+}
+
+// From depth 4: whether the TT entry of the position after the move says that it does not beat alpha, from a search at
+// most 3 plies shallower than the one it would get now
+static Bool Refuted(MovePicker* picker, Board* board, Move move) {
+  if (picker->depth < 4 || !move)
+    return 0;
+
+  Bool hit, pv = 0;
+  Move reply;
+  Score score, eval;
+  Depth depth;
+  HashBound bound;
+  TTProbe(KeyAfter(board, move), picker->ss->ply + 1, &hit, &reply, &score, &eval, &depth, &bound, &pv);
+
+  return hit && score != UNKNOWN && (bound & BOUND_LOWER) && -score <= picker->alpha && depth >= picker->depth - 4;
 }
 
 // Once quiets are skipped: the next one left that gives direct check from a square where it is not lost
@@ -185,7 +203,9 @@ Move NextMove(MovePicker* picker, Board* board, Bool skipQuiets) {
         if (move == picker->hashMove)
           continue;
 
-        else if (SEE(board, move, -score * MO_GOOD_CAPTURE / 64)) {
+        // a refuted capture waits with the bad ones
+        else if (!(MO3_CHILD_REFUTED && Refuted(picker, board, move)) &&
+                 SEE(board, move, -score * MO_GOOD_CAPTURE / 64)) {
           if (!MO2_LATE_CAPTURE || score <= 0 || SEE(board, move, 0))
             return move;
 
@@ -200,16 +220,23 @@ Move NextMove(MovePicker* picker, Board* board, Bool skipQuiets) {
       // fallthrough
     case PLAY_KILLER_1:
       picker->phase = PLAY_KILLER_2;
+      // refuted killers and counters lose their place and are played among the other quiets
+      if (MO3_CHILD_REFUTED && Refuted(picker, board, picker->killer1))
+        picker->killer1 = NULL_MOVE;
       if (!skipQuiets && picker->killer1 != picker->hashMove && IsPseudoLegal(picker->killer1, board))
         return picker->killer1;
       // fallthrough
     case PLAY_KILLER_2:
       picker->phase = PLAY_COUNTER;
+      if (MO3_CHILD_REFUTED && Refuted(picker, board, picker->killer2))
+        picker->killer2 = NULL_MOVE;
       if (!skipQuiets && picker->killer2 != picker->hashMove && IsPseudoLegal(picker->killer2, board))
         return picker->killer2;
       // fallthrough
     case PLAY_COUNTER:
       picker->phase = GEN_QUIET_MOVES;
+      if (MO3_CHILD_REFUTED && Refuted(picker, board, picker->counter))
+        picker->counter = NULL_MOVE;
       if (!skipQuiets && picker->counter != picker->hashMove && picker->counter != picker->killer1 &&
           picker->counter != picker->killer2 && IsPseudoLegal(picker->counter, board))
         return picker->counter;
