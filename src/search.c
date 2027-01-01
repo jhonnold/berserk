@@ -841,6 +841,8 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
           }
         } else if (sBeta >= beta)
           return sBeta;
+        else if (OT_SE_BETA_CUT && cutnode && score >= beta && abs(score) < TB_WIN_BOUND)
+          return (3 * beta + score) / 4;
         else if (ttScore >= beta)
           extension = -2 + isPV;
         else if (cutnode)
