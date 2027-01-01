@@ -448,7 +448,8 @@ void Search(ThreadData* thread) {
         } else if (score >= beta) {
           beta = Min(beta + delta, CHECKMATE);
 
-          if (abs(score) < TB_WIN_BOUND)
+          // with the option at 1 an iteration loses one ply at most, at 2 none
+          if (abs(score) < TB_WIN_BOUND && (!OT2_ASP_FH_DEPTH || searchDepth > thread->depth - 2 + OT2_ASP_FH_DEPTH))
             searchDepth--;
         } else
           break;
