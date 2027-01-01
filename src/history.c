@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include "board.h"
+#include "eval.h"
 #include "move.h"
 #include "util.h"
 
@@ -90,6 +91,20 @@ void UpdateHistories(SearchStack* ss,
 
     AddHistoryHeuristic(&TH(thread, piece, to, defended, captured), -inc);
   }
+}
+
+// The quiet move that led to this node learns how it changed the mover's static eval. The median quiet
+// lowers it by about 80, so that is the neutral point. The entry is the one the parent reads: its threats.
+void UpdateEvalDiff(SearchStack* ss, ThreadData* thread) {
+  const Board* board = &thread->board;
+  const Move move    = (ss - 1)->move;
+
+  if (!move || IsCap(move) || IsPromo(move) || (ss - 1)->staticEval == EVAL_UNKNOWN)
+    return;
+
+  const BitBoard threatened = board->history[board->histPly - 1].threatened;
+  const int diff            = -(ss->staticEval + (ss - 1)->staticEval);
+  AddHistoryHeuristic(&HH(thread, board->xstm, move, threatened), MO2_EVAL_DIFF * Max(-600, Min(600, 6 * (diff + 80))));
 }
 
 void UpdateCorrection(Score raw, Score real, Depth depth, Board* board) {

@@ -143,6 +143,8 @@ INLINE Score StaticEval(ThreadData* thread,
 
   *rawEval       = ttHit && ttEval != EVAL_UNKNOWN ? ttEval : Evaluate(board, thread);
   ss->staticEval = ClampEval(*rawEval + GetCorrectionScore(board, ss));
+  if (MO2_EVAL_DIFF && !ttHit)
+    UpdateEvalDiff(ss, thread);
 
   Score eval = AdjustEvalOnFMR(board, ss->staticEval);
 

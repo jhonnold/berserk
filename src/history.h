@@ -112,6 +112,7 @@ void UpdateHistories(SearchStack* ss,
                      Move captures[],
                      int nC);
 
+void UpdateEvalDiff(SearchStack* ss, ThreadData* thread);
 void UpdateCorrection(Score raw, Score real, Depth depth, Board* board);
 void UpdateContCorrection(Score raw, Score real, Depth depth, SearchStack* ss);
 void CorrectionClearPart(int idx, int count);
