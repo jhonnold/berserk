@@ -477,8 +477,9 @@ void Search(ThreadData* thread) {
 
         if (score <= alpha) {
           // adjust beta downward when failing low
-          beta  = (alpha + beta) / 2;
-          alpha = Max(alpha - delta, -CHECKMATE);
+          beta = (alpha + beta) / 2;
+          // a second fail low costs a search of every root move, so go down further at once
+          alpha = Max(alpha - delta * (1 + OT3_ASP_LOW_STEP), -CHECKMATE);
 
           searchDepth = thread->depth;
           if (mainThread)
