@@ -182,7 +182,8 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
           (!GetBit(board->threatened, to) || SEE(board, move, 0)))
         current->score += 20000;
 
-      if (MO3_EVAL_PIECE)
+      // MO4_EVAL_ORDER uses it for the order only, not for reductions and pruning
+      if (MO3_EVAL_PIECE || MO4_EVAL_ORDER)
         current->score += 28 * PEH(thread, move, board->threatened) / 16;
 
       if (pt != PAWN && pt != KING) {

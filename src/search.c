@@ -146,7 +146,7 @@ INLINE Score StaticEval(ThreadData* thread,
   ss->staticEval = ClampEval(*rawEval + GetCorrectionScore(board, ss));
   if (MO2_EVAL_DIFF && !ttHit)
     UpdateEvalDiff(ss, thread);
-  if (MO3_EVAL_PIECE && !ttHit)
+  if ((MO3_EVAL_PIECE || MO4_EVAL_ORDER) && !ttHit)
     UpdatePieceEval(ss, thread);
 
   if (MO3_EVAL_PAWN && !ttHit)
