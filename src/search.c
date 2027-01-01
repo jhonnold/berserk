@@ -775,6 +775,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     R -= LMR_HISTORY * history / 65536;                           // adjust reduction based on historical score
     R += LMR_NOISY_HASH * (IsCap(hashMove) || IsPromo(hashMove)); // increase reduction if hash move is noisy
 
+    // the picker still returns safe checks when quiets are skipped
+    const Bool safeCheck = MP_SAFE_CHECKS && skipQuiets;
+
     if (bestScore > -TB_WIN_BOUND) {
       if (!isRoot && legalMoves >= LMP[improving][depth])
         skipQuiets = 1;
@@ -782,7 +785,7 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       if (!IsCap(move) && PromoPT(move) != QUEEN) {
         Depth lmrDepth = Max(1, depth - ReductionPlies(R));
 
-        if (!killerOrCounter && lmrDepth < HP_DEPTH && history < -HP_MARGIN * (depth - 1)) {
+        if (!killerOrCounter && !safeCheck && lmrDepth < HP_DEPTH && history < -HP_MARGIN * (depth - 1)) {
           skipQuiets = 1;
           continue;
         }
