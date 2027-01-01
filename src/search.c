@@ -452,6 +452,10 @@ void Search(ThreadData* thread) {
           delta = Max(delta, OT2_ASP_PERSIST * lastDelta / 8);
         alpha = Max(score - delta, -CHECKMATE);
         beta  = Min(score + delta, CHECKMATE);
+
+        // a fail high of the leading move ends the iteration, so a low upper edge costs nothing
+        if (OT3_ACCEPT_TIGHT)
+          beta = Min(beta, score + OT3_ACCEPT_TIGHT);
       }
 
       while (1) {
@@ -486,7 +490,7 @@ void Search(ThreadData* thread) {
         } else if (score >= beta) {
           // the move that led before is better than expected at full depth: nothing to decide, so the next
           // iteration starts around the new score
-          if (OT2_ASP_ACCEPT && searchDepth == thread->depth && abs(score) < TB_WIN_BOUND &&
+          if ((OT2_ASP_ACCEPT || OT3_ACCEPT_TIGHT) && searchDepth == thread->depth && abs(score) < TB_WIN_BOUND &&
               thread->rootMoves[thread->multiPV].move == lead) {
             thread->rootMoves[thread->multiPV].avgScore = score;
             break;
