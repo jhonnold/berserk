@@ -409,6 +409,9 @@ void Search(ThreadData* thread) {
   Score scores[MAX_SEARCH_PLY];
   int searchStability   = 0;
   Move previousBestMove = NULL_MOVE;
+  Score lastScore       = 0;
+  Score volatility      = 0; // running mean of the score's change from one iteration to the next
+  Score lastDelta       = 0; // window size at the end of the last iteration
 
   enum {
     searchOffset = 6
@@ -437,12 +440,16 @@ void Search(ThreadData* thread) {
       Score delta       = CHECKMATE;
       Depth searchDepth = thread->depth;
       Score score       = thread->rootMoves[thread->multiPV].avgScore;
+      const Move lead   = thread->rootMoves[thread->multiPV].move;
 
       thread->seldepth = 0;
 
       // One at depth 5 or later, start search at a reduced window
       if (thread->depth >= 5) {
-        delta = ASP_DELTA + OT_ASP_SWING * abs(thread->rootMoves[thread->multiPV].previousScore - score);
+        delta = (OT2_ASP_VOLATILITY ? 4 + OT2_ASP_VOLATILITY * volatility / 4 : ASP_DELTA) +
+                OT_ASP_SWING * abs(thread->rootMoves[thread->multiPV].previousScore - score);
+        if (OT2_ASP_PERSIST)
+          delta = Max(delta, OT2_ASP_PERSIST * lastDelta / 8);
         alpha = Max(score - delta, -CHECKMATE);
         beta  = Min(score + delta, CHECKMATE);
       }
@@ -477,9 +484,18 @@ void Search(ThreadData* thread) {
           if (mainThread)
             Threads.stopOnPonderHit = 0;
         } else if (score >= beta) {
+          // the move that led before is better than expected at full depth: nothing to decide, so the next
+          // iteration starts around the new score
+          if (OT2_ASP_ACCEPT && searchDepth == thread->depth && abs(score) < TB_WIN_BOUND &&
+              thread->rootMoves[thread->multiPV].move == lead) {
+            thread->rootMoves[thread->multiPV].avgScore = score;
+            break;
+          }
+
           beta = Min(beta + delta, CHECKMATE);
 
-          if (abs(score) < TB_WIN_BOUND)
+          // with the option at 1 an iteration loses one ply at most, at 2 none
+          if (abs(score) < TB_WIN_BOUND && (!OT2_ASP_FH_DEPTH || searchDepth > thread->depth - 2 + OT2_ASP_FH_DEPTH))
             searchDepth--;
         } else
           break;
@@ -493,6 +509,9 @@ void Search(ThreadData* thread) {
 
       SortRootMoves(thread, 0);
 
+      if (OT2_ASP_PERSIST && thread->depth >= 5)
+        lastDelta = delta;
+
       // Print if final multipv or time elapsed
       if (mainThread && !MINIMAL && (thread->multiPV + 1 == Limits.multiPV || GetTimeMS() - Limits.start >= 2500))
         PrintUCI(thread, thread->depth, -CHECKMATE, CHECKMATE, board);
@@ -502,6 +521,13 @@ void Search(ThreadData* thread) {
       break;
 
     thread->completedDepth = thread->depth;
+
+    if (OT2_ASP_VOLATILITY) {
+      const Score newScore = thread->rootMoves[0].score;
+      if (thread->depth > 1)
+        volatility = (2 * volatility + Min(200, abs(newScore - lastScore)) + 1) / 3;
+      lastScore = newScore;
+    }
 
     if (!mainThread)
       continue;
@@ -735,6 +761,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     if ((ss - 1)->reduction >= 1 + NP_HIND_RED && depth >= 2 && ss->staticEval + (ss - 1)->staticEval > DECLINE_MARGIN)
       depth -= 1 + (NP_HIND_RED && (ss - 1)->reduction >= 3 && depth >= 6);
 
+    // an expected all node far below alpha and not improving fails low in 93% of the cases, a ply less shows it too
+    if (OT2_NODE_ALL_DEPTH && !cutnode && depth >= 5 && !improving && !ss->skip && alpha - ss->staticEval >= 200)
+      depth--;
+
     // RFP errs most below a move the parent did not reduce and least below one it reduced a lot
     const int rfpParent = NP_RFP_PARENT ? 60 * Min(Max((ss - 1)->reduction, 1), 5) - 120 : 0;
 
@@ -881,6 +911,7 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
   int numQuiets = 0, numCaptures = 0;
   Move quiets[64], captures[32];
 
+  Move runnerUp  = NULL_MOVE;
   int legalMoves = 0, playedMoves = 0, skipQuiets = 0;
   InitNormalMovePicker(&mp, hashMove, thread, ss);
   mp.alpha = alpha;
@@ -901,7 +932,7 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     legalMoves++;
 
     Depth extension      = 0;
-    Bool killerOrCounter = move == mp.killer1 || move == mp.killer2 || move == mp.counter;
+    Bool killerOrCounter = move == mp.killer1 || move == mp.killer2 || move == mp.counter || move == runnerUp;
     int history          = GetHistory(ss, thread, move);
 
     // reduction in 1/1024 plies
@@ -999,6 +1030,8 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
         Score sBeta  = Max(ttScore - SE_MARGIN * depth / 8, -CHECKMATE);
         Depth sDepth = (depth - 1) / 2;
 
+        ss->runnerUp = NULL_MOVE;
+
         ss->skip = move;
         score    = Negamax(sBeta - 1, sBeta, sDepth, cutnode, thread, pv, ss);
         ss->skip = NULL_MOVE;
@@ -1021,12 +1054,25 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
           return sBeta;
         else if (OT_SE_BETA_CUT && cutnode && score >= beta && abs(score) < TB_WIN_BOUND)
           return (3 * beta + score) / 4;
+        // two moves near a TT score above beta: the node fails high in 98.6% of the cases, whatever the reduction
+        else if (OT2_SE_TT_CUT && cutnode && ttScore >= beta)
+          return (beta + ttScore) / 2;
         else if (ttScore >= beta)
           extension = -2 + isPV;
         else if (cutnode)
           extension = -2;
         else if (ttScore <= alpha)
           extension = -1;
+
+        // another move came close to the TT score: it is the one to play when the TT move fails, so a quiet one
+        // becomes the first killer, and any is reduced like a killer
+        if (OT2_SE_RUNNER_UP && score >= sBeta && ss->runnerUp) {
+          runnerUp = ss->runnerUp;
+          if (!IsCap(runnerUp) && PromoPT(runnerUp) != QUEEN && runnerUp != mp.killer1) {
+            mp.killer2 = mp.killer1;
+            mp.killer1 = runnerUp;
+          }
+        }
       }
     }
 
@@ -1053,8 +1099,8 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       if (OT_LMR_BELOW_ALPHA && !inCheck && ss->staticEval < alpha)
         R += 3 * Min(256, alpha - ss->staticEval);
 
-      // increase reduction if our eval is declining
-      if (!improving)
+      // increase reduction if our eval is declining, which is not known in check
+      if (!improving && !(OT2_LMR_EVASIONS && inCheck))
         R += LMR_NOT_IMPROVING;
 
       // reduce less when the correction raised the static eval, more when it lowered it
@@ -1214,6 +1260,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
   // Checkmate detection using movecount
   if (!legalMoves)
     return ss->skip ? alpha : inCheck ? -CHECKMATE + ss->ply : 0;
+
+  if (OT2_SE_RUNNER_UP && ss->skip)
+    ss->runnerUp = bestMove;
 
   // don't let our score inflate too high (tb)
   bestScore = Min(bestScore, maxScore);
