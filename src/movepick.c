@@ -83,6 +83,7 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
       current->score = ((int) HH(thread, board->stm, move, board->threatened) * MO_HH + //
                         (int) (*(ss - 1)->ch)[pc][to] * MO_CH1 +                        //
                         (int) (*(ss - 2)->ch)[pc][to] * MO_CH2 +                        //
+                        (MO2_EVAL_CONT ? 20 * ECH(thread, (ss - 1)->move, move) : 0) +  //
                         (int) (*(ss - 4)->ch)[pc][to] * MO_CH4 +                        //
                         (int) (*(ss - 6)->ch)[pc][to] * MO_CH6) /
                        16;

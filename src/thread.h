@@ -69,6 +69,7 @@ struct ThreadData {
   int16_t caph[12][64][2][7];    // capture history (piece - to - defeneded - captured_type)
 
   int16_t contCorrection[12][64][12][64];
+  int16_t ech[12][64][12][64]; // MO2_EVAL_CONT: what a reply to a move did to the static eval
 
   int action, calls;
   pthread_t nativeThread;

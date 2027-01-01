@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include "board.h"
+#include "eval.h"
 #include "move.h"
 #include "util.h"
 
@@ -116,6 +117,18 @@ void UpdateContCorrection(Score raw, Score real, Depth depth, SearchStack* ss) {
 
   if ((ss - 3)->move)
     AddHistoryHeuristic(&(*(ss - 3)->cont)[moving][to], correction);
+}
+
+// The quiet reply that led to this node learns how it changed the mover's static eval, by the move it
+// answered. The median quiet lowers the eval by about 80, so that is the neutral point.
+void UpdateEvalContinuation(SearchStack* ss, ThreadData* thread) {
+  const Move reply = (ss - 1)->move;
+
+  if (!reply || !(ss - 2)->move || IsCap(reply) || IsPromo(reply) || (ss - 1)->staticEval == EVAL_UNKNOWN)
+    return;
+
+  const int diff = -(ss->staticEval + (ss - 1)->staticEval);
+  AddHistoryHeuristic(&ECH(thread, (ss - 2)->move, reply), Max(-1200, Min(1200, 12 * (diff + 80))));
 }
 
 // Zero this thread's slice of the shared tables
