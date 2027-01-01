@@ -879,7 +879,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
         if (MP_SEE_QUIET_CAP && !isRoot && lmrDepth <= 12)
           seeMargin = Max(seeMargin, -200);
 
-        if (!SEE(board, move, seeMargin))
+        // from this reduced depth on, a quiet that gives up material is left to the search
+        const Bool seeDeep = PR2_SEE_DEEP && lmrDepth >= PR2_SEE_DEEP;
+        if (!seeDeep && !SEE(board, move, seeMargin))
           continue;
       } else {
         // losing captures come last; at depth they help no more often than the quiets skipped before them
