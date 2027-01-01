@@ -31,6 +31,7 @@ typedef struct {
   PieceTo* ch;
   PieceTo* cont;
   Move move, skip;
+  Move runnerUp; // best move of the last singular search at this ply
   Move killers[2];
 } SearchStack;
 

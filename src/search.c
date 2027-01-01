@@ -816,6 +816,7 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
   int numQuiets = 0, numCaptures = 0;
   Move quiets[64], captures[32];
 
+  Move runnerUp  = NULL_MOVE;
   int legalMoves = 0, playedMoves = 0, skipQuiets = 0;
   InitNormalMovePicker(&mp, hashMove, thread, ss);
   if (MO2_ROOT_NODES && isRoot && thread->depth > 1)
@@ -834,7 +835,7 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     legalMoves++;
 
     Depth extension      = 0;
-    Bool killerOrCounter = move == mp.killer1 || move == mp.killer2 || move == mp.counter;
+    Bool killerOrCounter = move == mp.killer1 || move == mp.killer2 || move == mp.counter || move == runnerUp;
     int history          = GetHistory(ss, thread, move);
 
     // reduction in 1/1024 plies
@@ -914,6 +915,8 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
         Score sBeta  = Max(ttScore - SE_MARGIN * depth / 8, -CHECKMATE);
         Depth sDepth = (depth - 1) / 2;
 
+        ss->runnerUp = NULL_MOVE;
+
         ss->skip = move;
         score    = Negamax(sBeta - 1, sBeta, sDepth, cutnode, thread, pv, ss);
         ss->skip = NULL_MOVE;
@@ -942,6 +945,16 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
           extension = -2;
         else if (ttScore <= alpha)
           extension = -1;
+
+        // another move came close to the TT score: it is the one to play when the TT move fails, so a quiet one
+        // becomes the first killer, and any is reduced like a killer
+        if (OT2_SE_RUNNER_UP && score >= sBeta && ss->runnerUp) {
+          runnerUp = ss->runnerUp;
+          if (!IsCap(runnerUp) && PromoPT(runnerUp) != QUEEN && runnerUp != mp.killer1) {
+            mp.killer2 = mp.killer1;
+            mp.killer1 = runnerUp;
+          }
+        }
       }
     }
 
@@ -1103,6 +1116,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
   // Checkmate detection using movecount
   if (!legalMoves)
     return ss->skip ? alpha : inCheck ? -CHECKMATE + ss->ply : 0;
+
+  if (OT2_SE_RUNNER_UP && ss->skip)
+    ss->runnerUp = bestMove;
 
   // don't let our score inflate too high (tb)
   bestScore = Min(bestScore, maxScore);
