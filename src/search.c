@@ -656,11 +656,14 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     if ((ss - 1)->reduction >= 1 && depth >= 2 && ss->staticEval + (ss - 1)->staticEval > DECLINE_MARGIN)
       depth--;
 
+    // the search result moves further in the direction of the eval correction than the correction itself
+    const int rfpCorrection = NP_RFP_CORR ? 2 * (ss->staticEval - rawEval) : 0;
+
     // Reverse Futility Pruning
     // i.e. the static eval is so far above beta we prune
     if (depth <= RFP_DEPTH && !ss->skip && eval < TB_WIN_BOUND && eval >= beta &&
         eval - RFP_MARGIN * depth + RFP_IMPROVING * (improving && !opponentHasEasyCapture) +
-            RFP_DECLINING * opponentDeclining >=
+            RFP_DECLINING * opponentDeclining + rfpCorrection >=
           beta &&
         (!hashMove || GetHistory(ss, thread, hashMove) > RFP_HISTORY))
       return (eval + beta) / 2;
