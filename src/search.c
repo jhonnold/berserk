@@ -407,7 +407,7 @@ void Search(ThreadData* thread) {
 
       // One at depth 5 or later, start search at a reduced window
       if (thread->depth >= 5) {
-        delta = ASP_DELTA;
+        delta = ASP_DELTA + OT_ASP_SWING * abs(thread->rootMoves[thread->multiPV].previousScore - score);
         alpha = Max(score - delta, -CHECKMATE);
         beta  = Min(score + delta, CHECKMATE);
       }
