@@ -676,6 +676,17 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
         return score;
     }
 
+    // At a cut node that stands below beta, a qsearch that still reaches beta is right as often as the full search
+    if (NP_QS_CUT && cutnode && depth >= 3 && eval < beta && !ss->skip) {
+      score = Quiesce(alpha, beta, 0, thread, ss);
+
+      if (LoadRlx(Threads.stop))
+        return 0;
+
+      if (score >= beta)
+        return score;
+    }
+
     // Null move pruning
     // i.e. Our position is so good we can give our opponnent a free move and
     // they still can't catch up (this is usually countered by captures or mate
