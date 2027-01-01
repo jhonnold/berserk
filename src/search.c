@@ -638,6 +638,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
   (ss + 1)->killers[1] = NULL_MOVE;
   ss->de               = (ss - 1)->de;
 
+  if (OT_LMR_CHILD_CUTOFFS)
+    (ss + 1)->cutoffs = 0;
+
   // IIR by Ed Schroder
   // http://talkchess.com/forum3/viewtopic.php?f=7&t=74769&sid=64085e3396554f0fba414404445b3120
   if (!(ss->skip || inCheck)) {
@@ -881,6 +884,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
         R +=
           LMR_CUTNODE + LMR_CUTNODE_QUIET * !IsCap(move) + LMR_CUTNODE_NOISY * (IsCap(move) || PromoPT(move) == QUEEN);
 
+      // increase reduction at expected all nodes with the number of moves already refuted
+      if (OT_LMR_CHILD_CUTOFFS && !isPV && !cutnode)
+        R += 56 * Min(10, (ss + 1)->cutoffs);
+
       if (ttDepth >= depth)
         R -= LMR_TT_DEPTH;
 
@@ -961,6 +968,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
       // we're failing high
       if (alpha >= beta) {
+        if (OT_LMR_CHILD_CUTOFFS)
+          ss->cutoffs++;
+
         UpdateHistories(ss,
                         thread,
                         move,
