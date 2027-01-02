@@ -967,7 +967,7 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
         lmpMoves += lmpMoves * PR2_LMP_ABOVE * Max(0, Min(100, eval - alpha)) / 200;
       // only fewer moves, down to a third (at strength 4) when the eval is 100 below alpha
       if (PR2_LMP_BELOW > 0 && !inCheck)
-        lmpMoves += lmpMoves * PR2_LMP_BELOW * Max(-100, Min(0, eval - alpha)) / 600;
+        lmpMoves += lmpMoves * PR2_LMP_BELOW * Max(-PR6_LMP_RANGE, Min(0, eval - alpha)) / (6 * PR6_LMP_RANGE);
       // stop sooner at a quiet with bad history, later at one with good history
       if (MP_LMP_HIST && !IsCap(move))
         lmpMoves += lmpMoves * Max(-4096, Min(4096, history)) / 10240;
@@ -1390,7 +1390,7 @@ static Score Quiesce(Score alpha, Score beta, Depth depth, ThreadData* thread, S
       // an even trade needs less margin when its capture history is good
       Score futile = futility;
       if (MP_QS_CAP_HIST && !inCheck && mp.phase != QS_PLAY_QUIET_CHECKS)
-        futile += Max(-QS_FUTILITY, GetCaptureHistory(thread, move) / 32);
+        futile += Max(-QS_FUTILITY, GetCaptureHistory(thread, move) * MP6_QS_CAP_HIST / 256);
 
       // an even trade of pieces beats the margin more often the larger they are
       if (PR2_QS_TRADE && !inCheck && mp.phase != QS_PLAY_QUIET_CHECKS)

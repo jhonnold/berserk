@@ -97,3 +97,7 @@ ARENA(MO4_LMR_REFUTED, 0, 0, 4)
 ARENA(MO4_CHILD_DEEP, 6, 0, 12)
 ARENA(MO4_CHILD_CUT, 0, 0, 1)
 ARENA(MO4_CHILD_WIN, 0, 0, 1)
+// strengths of changes this version keeps, at the values they were kept with
+ARENA(MO6_NEW_THREAT, 20, 0, 60)     // thousands, MO2_NEW_THREAT
+ARENA(MP6_QS_CAP_HIST, 8, 0, 64)     // 256ths, MP_QS_CAP_HIST
+ARENA(PR6_LMP_RANGE, 100, 10, 1000) // eval below alpha at which PR2_LMP_BELOW reaches its full effect

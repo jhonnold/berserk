@@ -193,7 +193,7 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
       // a safe move that starts to attack a more valuable piece
       if (MO2_NEW_THREAT && pt < QUEEN && GetBit(newThreats[pt], to) && !GetBit(newThreats[pt], from) &&
           (!GetBit(board->threatened, to) || SEE(board, move, 0)))
-        current->score += 20000;
+        current->score += 1000 * MO6_NEW_THREAT;
 
       // MO4_EVAL_ORDER uses it for the order only, not for reductions and pruning
       if (MO3_EVAL_PIECE || MO4_EVAL_ORDER)
