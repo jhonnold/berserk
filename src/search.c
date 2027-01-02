@@ -395,6 +395,17 @@ void MainSearch(void) {
   PrintBestMove(bestMove, ponderMove, board);
 }
 
+// Whether a root move other than the leading one scores above bar in a search of half the depth
+static Bool HasRival(ThreadData* thread, SearchStack* ss, Score bar) {
+  PV pv;
+
+  ss->skip          = thread->rootMoves[thread->multiPV].move;
+  const Score score = Negamax(bar, bar + 1, thread->depth / 2, 0, thread, &pv, ss);
+  ss->skip          = NULL_MOVE;
+
+  return score > bar;
+}
+
 void Search(ThreadData* thread) {
   Board* board    = &thread->board;
   Bool mainThread = !thread->idx;
@@ -498,7 +509,8 @@ void Search(ThreadData* thread) {
           // iteration starts around the new score. With OT3_ACCEPT_ANY whichever move it is: it is searched first then
           if ((OT3_ACCEPT_ANY || ((OT2_ASP_ACCEPT || OT3_ACCEPT_TIGHT || OT3_ACCEPT_LOW) &&
                                   thread->rootMoves[thread->multiPV].move == lead)) &&
-              searchDepth == thread->depth && abs(score) < TB_WIN_BOUND) {
+              searchDepth == thread->depth && abs(score) < TB_WIN_BOUND &&
+              (!OT5_ACCEPT_RIVAL || !HasRival(thread, ss, score - OT5_ACCEPT_RIVAL))) {
             thread->rootMoves[thread->multiPV].avgScore = score;
             acceptLow                                   = OT3_ACCEPT_LOW;
             break;
