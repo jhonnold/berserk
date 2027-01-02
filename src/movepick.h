@@ -60,6 +60,8 @@ typedef struct {
   Score seeCutoff;
   int phase;
   Bool genChecks;
+  Score alpha; // alpha and depth of the node, for the TT entries of its children
+  Depth depth;
 
   ScoredMove *current, *end, *endBad;
   ScoredMove moves[MAX_MOVES];
@@ -73,7 +75,12 @@ enum {
   ST_MVV
 };
 
-INLINE void InitNormalMovePicker(MovePicker* picker, Move hashMove, ThreadData* thread, SearchStack* ss) {
+INLINE void InitNormalMovePicker(MovePicker* picker,
+                                 Move hashMove,
+                                 ThreadData* thread,
+                                 SearchStack* ss,
+                                 Score alpha,
+                                 Depth depth) {
   picker->phase = HASH_MOVE;
 
   picker->hashMove = hashMove;
@@ -86,6 +93,8 @@ INLINE void InitNormalMovePicker(MovePicker* picker, Move hashMove, ThreadData* 
 
   picker->thread = thread;
   picker->ss     = ss;
+  picker->alpha  = alpha;
+  picker->depth  = depth;
 }
 
 INLINE void InitPCMovePicker(MovePicker* picker, ThreadData* thread, Score threshold) {

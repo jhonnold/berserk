@@ -387,6 +387,7 @@ void Search(ThreadData* thread) {
       Score delta       = CHECKMATE;
       Depth searchDepth = thread->depth;
       Score score       = thread->rootMoves[thread->multiPV].avgScore;
+      const Move lead   = thread->rootMoves[thread->multiPV].move;
 
       thread->seldepth = 0;
 
@@ -427,6 +428,14 @@ void Search(ThreadData* thread) {
           if (mainThread)
             Threads.stopOnPonderHit = 0;
         } else if (score >= beta) {
+          // the move that led before is better than expected at full depth: nothing to decide, so the next
+          // iteration starts around the new score
+          if (searchDepth == thread->depth && abs(score) < TB_WIN_BOUND &&
+              thread->rootMoves[thread->multiPV].move == lead) {
+            thread->rootMoves[thread->multiPV].avgScore = score;
+            break;
+          }
+
           beta = Min(beta + delta, CHECKMATE);
 
           if (abs(score) < TB_WIN_BOUND)
@@ -737,7 +746,7 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
   Move quiets[64], captures[32];
 
   int legalMoves = 0, playedMoves = 0, skipQuiets = 0;
-  InitNormalMovePicker(&mp, hashMove, thread, ss);
+  InitNormalMovePicker(&mp, hashMove, thread, ss, alpha, depth);
 
   while ((move = NextMove(&mp, board, skipQuiets))) {
     if (ss->skip == move)
@@ -761,7 +770,11 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     R += LMR_NOISY_HASH * (IsCap(hashMove) || IsPromo(hashMove)); // increase reduction if hash move is noisy
 
     if (bestScore > -TB_WIN_BOUND) {
-      if (!isRoot && legalMoves >= LMP[improving][depth])
+      // fewer moves, down to a third, when the eval is up to 100 below alpha
+      int lmpMoves = LMP[improving][depth];
+      if (!inCheck)
+        lmpMoves += lmpMoves * Max(-100, Min(0, eval - alpha)) / 150;
+      if (!isRoot && legalMoves >= lmpMoves)
         skipQuiets = 1;
 
       if (!IsCap(move) && PromoPT(move) != QUEEN) {
@@ -1057,9 +1070,14 @@ static Score Quiesce(Score alpha, Score beta, Depth depth, ThreadData* thread, S
     legalMoves++;
 
     if (bestScore > -TB_WIN_BOUND) {
-      if (!inCheck && mp.phase != QS_PLAY_QUIET_CHECKS && futility <= alpha && !SEE(board, move, 1)) {
-        bestScore = Max(bestScore, futility);
-        continue;
+      if (!inCheck && mp.phase != QS_PLAY_QUIET_CHECKS) {
+        // an even trade needs less margin when its capture history is good
+        const Score futile = futility + Max(-QS_FUTILITY, GetCaptureHistory(thread, move) / 32);
+
+        if (futile <= alpha && !SEE(board, move, 1)) {
+          bestScore = Max(bestScore, futile);
+          continue;
+        }
       }
 
       if (!SEE(board, move, 0))
