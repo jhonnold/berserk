@@ -345,6 +345,17 @@ void MainSearch(void) {
   PrintBestMove(bestMove, ponderMove, board);
 }
 
+// Whether a root move other than the leading one scores above bar in a search of half the depth
+static Bool HasRival(ThreadData* thread, SearchStack* ss, Score bar) {
+  PV pv;
+
+  ss->skip          = thread->rootMoves[thread->multiPV].move;
+  const Score score = Negamax(bar, bar + 1, thread->depth / 2, 0, thread, &pv, ss);
+  ss->skip          = NULL_MOVE;
+
+  return score > bar;
+}
+
 void Search(ThreadData* thread) {
   Board* board    = &thread->board;
   Bool mainThread = !thread->idx;
@@ -359,6 +370,7 @@ void Search(ThreadData* thread) {
   Score scores[MAX_SEARCH_PLY];
   int searchStability   = 0;
   Move previousBestMove = NULL_MOVE;
+  int accepts           = 0; // iterations in a row that ended on a fail high of the leading move
 
   enum {
     searchOffset = 6
@@ -387,6 +399,7 @@ void Search(ThreadData* thread) {
       Score delta       = CHECKMATE;
       Depth searchDepth = thread->depth;
       Score score       = thread->rootMoves[thread->multiPV].avgScore;
+      const Move lead   = thread->rootMoves[thread->multiPV].move;
 
       thread->seldepth = 0;
 
@@ -427,12 +440,24 @@ void Search(ThreadData* thread) {
           if (mainThread)
             Threads.stopOnPonderHit = 0;
         } else if (score >= beta) {
+          // the move that led before is better than expected at full depth: the iteration ends here and the next one
+          // starts around the new score, unless another move comes within 20 of it at half the depth. At most three
+          // times in a row, as the other root moves are not searched at full depth in such an iteration
+          if (accepts < 3 && searchDepth == thread->depth && abs(score) < TB_WIN_BOUND &&
+              thread->rootMoves[thread->multiPV].move == lead && !HasRival(thread, ss, score - 20)) {
+            thread->rootMoves[thread->multiPV].avgScore = score;
+            accepts++;
+            break;
+          }
+
           beta = Min(beta + delta, CHECKMATE);
 
           if (abs(score) < TB_WIN_BOUND)
             searchDepth--;
-        } else
+        } else {
+          accepts = 0;
           break;
+        }
 
         // delta x 1.25
         delta += ASP_GROWTH * delta / 64;
