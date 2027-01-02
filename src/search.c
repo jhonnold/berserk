@@ -966,7 +966,7 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       if (PR2_LMP_ABOVE && !inCheck)
         lmpMoves += lmpMoves * PR2_LMP_ABOVE * Max(0, Min(100, eval - alpha)) / 200;
       // only fewer moves, down to a third (at strength 4) when the eval is 100 below alpha
-      if (PR2_LMP_BELOW && !inCheck)
+      if (PR2_LMP_BELOW > 0 && !inCheck)
         lmpMoves += lmpMoves * PR2_LMP_BELOW * Max(-100, Min(0, eval - alpha)) / 600;
       // stop sooner at a quiet with bad history, later at one with good history
       if (MP_LMP_HIST && !IsCap(move))
