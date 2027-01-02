@@ -891,7 +891,8 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     // Prob cut
     // If a relatively deep search from our TT doesn't say this node is
     // less than beta + margin, then we run a shallow search to look
-    Score probBeta = beta + PROBCUT_MARGIN;
+    // The margin falls one for one with an eval above beta, down to 35 at 150
+    Score probBeta = beta + PROBCUT_MARGIN - PR3_PC_EVAL * Max(0, Min(150, eval - beta));
     if (depth >= PROBCUT_DEPTH && !ss->skip && abs(beta) < TB_WIN_BOUND &&
         !(ttHit && ttDepth >= depth - 3 && ttScore < probBeta)) {
       InitPCMovePicker(&mp, thread, Max(0, probBeta - ss->staticEval));
