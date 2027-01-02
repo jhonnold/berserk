@@ -63,7 +63,8 @@ typedef struct {
   Bool genChecks;
   Score alpha; // alpha and depth of the node, for the TT entries of its children
   Depth depth;
-  Bool cutOrPV; // a PV or expected cut node
+  Bool cutOrPV;                 // a PV or expected cut node
+  BitBoard attacked, attackers; // own pieces attacked by lesser ones, and these attackers
 
   ScoredMove *current, *end, *endBad;
   ScoredMove moves[MAX_MOVES];

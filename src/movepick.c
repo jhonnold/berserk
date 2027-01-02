@@ -38,6 +38,33 @@ INLINE int LastMoverBonus(MovePicker* picker, Move move) {
   return 600 * (prev && !IsCap(prev) && To(prev) == To(move));
 }
 
+// The own pieces that a lesser piece attacks, and the pieces that attack them so
+static void FindEasyCaptures(MovePicker* picker, Board* board) {
+  const Color xstm   = board->xstm;
+  const BitBoard occ = OccBB(board, BOTH);
+
+  picker->attacked  = OpponentsEasyCaptures(board);
+  picker->attackers = 0;
+
+  for (BitBoard bb = picker->attacked; bb;) {
+    const Square sq      = PopLSB(&bb);
+    const PieceType type = TypeOf(board->squares[sq]);
+
+    BitBoard lesser = PieceBB(board, PAWN, xstm);
+    if (type >= ROOK)
+      lesser |= PieceBB(board, KNIGHT, xstm) | PieceBB(board, BISHOP, xstm);
+    if (type == QUEEN)
+      lesser |= PieceBB(board, ROOK, xstm);
+
+    picker->attackers |= AttacksToSquare(board, sq, occ) & lesser;
+  }
+}
+
+// A capture by a piece that a lesser one attacks, or of such an attacker: ordered 400 ahead of its score
+INLINE int RescueBonus(MovePicker* picker, Move move) {
+  return 400 * (GetBit(picker->attacked, From(move)) || GetBit(picker->attackers, To(move)));
+}
+
 INLINE Move Best(ScoredMove* current, ScoredMove* end) {
   ScoredMove* orig = current;
   ScoredMove* max  = current;
@@ -168,6 +195,9 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
   for (ScoredMove* m = current; (childTT || childWin) && m < picker->end; m++)
     TTPrefetch(KeyAfter(board, m->move));
 
+  if (MO5_CAP_RESCUE && type == ST_CAPTURE)
+    FindEasyCaptures(picker, board);
+
   while (current < picker->end) {
     const Move move          = current->move;
     const Square from        = From(move);
@@ -231,6 +261,9 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
     if (MO2_LAST_MOVER && type == ST_CAPTURE && picker->phase == GEN_NOISY_MOVES)
       current->score += LastMoverBonus(picker, move);
 
+    if (MO5_CAP_RESCUE && type == ST_CAPTURE)
+      current->score += RescueBonus(picker, move);
+
     current++;
   }
 }
@@ -259,6 +292,8 @@ Move NextMove(MovePicker* picker, Board* board, Bool skipQuiets) {
         // the bonus is for the order only, what counts as a good capture stays the same
         if (MO2_LAST_MOVER)
           score -= LastMoverBonus(picker, move);
+        if (MO5_CAP_RESCUE)
+          score -= RescueBonus(picker, move);
 
         if (move == picker->hashMove)
           continue;
