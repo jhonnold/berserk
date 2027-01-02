@@ -158,7 +158,7 @@ extern const int TUNABLES_COUNT;
 
 TUNABLES(TUNE_INT, TUNE_FLOAT)
 
-// Candidate changes, all off by default: constants in a normal build, UCI options with SPSA=1
+// Candidate changes: constants in a normal build, UCI options with SPSA=1
 #define ARENA(n, v, lo, hi) TUNE_INT(n, v, lo, hi)
 #include "arena.def"
 #undef ARENA
