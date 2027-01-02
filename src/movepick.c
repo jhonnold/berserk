@@ -113,6 +113,48 @@ static void ThreatSquares(Board* board, BitBoard from[4]) {
     from[ROOK] |= GetRookAttacks(PopLSB(&queens), occ);
 }
 
+INLINE BitBoard Step(BitBoard bb, const int step) {
+  return step > 0 ? bb << step : bb >> -step;
+}
+
+// The squares that the rays in one direction from all the pieces reach, with the first occupied square of each.
+// reachable leaves out the file on which a ray that wraps around the board would arrive
+INLINE BitBoard Rays(BitBoard pieces, BitBoard empty, const int step, const BitBoard reachable) {
+  empty &= reachable;
+  pieces |= empty & Step(pieces, step);
+  empty &= Step(empty, step);
+  pieces |= empty & Step(pieces, 2 * step);
+  empty &= Step(empty, 2 * step);
+  pieces |= empty & Step(pieces, 4 * step);
+
+  return reachable & Step(pieces, step);
+}
+
+// The squares from which each piece type attacks an undefended piece or pawn, or the piece that just made a quiet move.
+// Found for all of them at once, as there are often six or more
+static void LesserThreatSquares(Board* board, Move prev, BitBoard from[6]) {
+  const Color xstm     = board->xstm;
+  const BitBoard empty = ~OccBB(board, BOTH);
+  BitBoard targets     = OccBB(board, xstm) & ~board->threatened;
+
+  if (prev && !IsCap(prev))
+    SetBit(targets, To(prev));
+  targets &= ~PieceBB(board, KING, xstm);
+
+  const BitBoard beside = ShiftE(targets) | ShiftW(targets);
+  const BitBoard two    = ShiftE(ShiftE(targets)) | ShiftW(ShiftW(targets));
+  const BitBoard row    = targets | beside;
+
+  from[PAWN]   = ShiftPawnCapE(targets, xstm) | ShiftPawnCapW(targets, xstm);
+  from[KNIGHT] = ShiftN(ShiftN(beside) | two) | ShiftS(ShiftS(beside) | two);
+  from[BISHOP] = Rays(targets, empty, N + E, ~A_FILE) | Rays(targets, empty, S + E, ~A_FILE) |
+                 Rays(targets, empty, N + W, ~H_FILE) | Rays(targets, empty, S + W, ~H_FILE);
+  from[ROOK] = Rays(targets, empty, N, ALL) | Rays(targets, empty, S, ALL) | Rays(targets, empty, E, ~A_FILE) |
+               Rays(targets, empty, W, ~H_FILE);
+  from[QUEEN] = from[BISHOP] | from[ROOK];
+  from[KING]  = beside | ShiftN(row) | ShiftS(row);
+}
+
 // Ordering term from the TT entry of the position after a quiet move. One that already beats alpha goes first and one
 // that failed from about the same depth goes late. Otherwise the child's static eval says what the move did to ours:
 // 140 per point, and less for having an entry, as most moves with one were tried before and failed.
@@ -159,6 +201,11 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
   if (MO2_NEW_THREAT && type == ST_QUIET)
     ThreatSquares(board, newThreats);
 
+  const Bool lesserThreats = MO5_LESSER_THREAT && type == ST_QUIET && picker->depth >= 4;
+  BitBoard lesserThreat[6] = {0};
+  if (lesserThreats)
+    LesserThreatSquares(board, (ss - 1)->move, lesserThreat);
+
   // MO4_CHILD_DEEP is the lowest depth that looks at the children's entries
   // MO4_CHILD_CUT: only at PV and expected cut nodes, where the order decides how soon the node ends
   const Bool childTT  = type == ST_QUIET && ((MO3_CHILD_TT && picker->depth >= 4) ||
@@ -194,6 +241,13 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
       if (MO2_NEW_THREAT && pt < QUEEN && GetBit(newThreats[pt], to) && !GetBit(newThreats[pt], from) &&
           (!GetBit(board->threatened, to) || SEE(board, move, 0)))
         current->score += 20000;
+
+      // a safe move that starts to attack something undefended or the piece that just moved. It is not safe where a
+      // lesser piece attacks, which spares nearly half of the SEE calls
+      else if (lesserThreats && GetBit(lesserThreat[pt], to) && !GetBit(lesserThreat[pt], from) &&
+               (!GetBit(board->threatened, to) ||
+                ((pt == PAWN || !GetBit(threats[Max(0, Min(pt, QUEEN) - BISHOP)], to)) && SEE(board, move, 0))))
+        current->score += 4000;
 
       // MO4_EVAL_ORDER uses it for the order only, not for reductions and pruning
       if (MO3_EVAL_PIECE || MO4_EVAL_ORDER)
