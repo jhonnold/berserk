@@ -28,7 +28,7 @@
 #include "move.h"
 #include "movegen.h"
 #include "movepick.h"
-#include "nn/accumulator.h"
+#include "nn/nn.h"
 #include "options.h"
 #include "pyrrhic/tbprobe.h"
 #include "see.h"

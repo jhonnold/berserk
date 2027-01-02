@@ -22,7 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "nn/accumulator.h"
+#include "nn/nn.h"
 #include "search.h"
 #include "transposition.h"
 #include "types.h"

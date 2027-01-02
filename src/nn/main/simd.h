@@ -17,7 +17,7 @@
 #ifndef SIMD_H
 #define SIMD_H
 
-#include "../util.h"
+#include "../../util.h"
 #include "defs.h"
 
 // One register of each lane type: vi16_t holds the accumulator's int16 lanes,

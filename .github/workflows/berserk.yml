@@ -22,9 +22,11 @@ jobs:
     - name: Strict warnings
       run: |
         cd src
-        clang-${{matrix.version}} -std=gnu11 -march=x86-64-v3 -fsyntax-only -Werror \
-          -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wmissing-variable-declarations \
-          -Wwrite-strings -Wvla -Wcast-qual -DVERSION='"ci"' -DEVALFILE='"none"' *.c nn/*.c
+        for arch in $(ls -d nn/*/ | xargs -n1 basename); do
+          clang-${{matrix.version}} -std=gnu11 -march=x86-64-v3 -fsyntax-only -Werror \
+            -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wmissing-variable-declarations \
+            -Wwrite-strings -Wvla -Wcast-qual -DVERSION='"ci"' -DEVALFILE='"none"' -DNN_ARCH_$arch *.c nn/$arch/*.c
+        done
 
     - name: Bench
       run: |

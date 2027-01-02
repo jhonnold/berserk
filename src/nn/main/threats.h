@@ -17,11 +17,11 @@
 #ifndef THREATS_H
 #define THREATS_H
 
-#include "../attacks.h"
-#include "../bits.h"
-#include "../board.h"
-#include "../types.h"
-#include "../util.h"
+#include "../../attacks.h"
+#include "../../bits.h"
+#include "../../board.h"
+#include "../../types.h"
+#include "../../util.h"
 #include "defs.h"
 
 // from | to << 8 | attacker << 16 | victim << 20 | add << 31

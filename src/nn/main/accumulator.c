@@ -20,9 +20,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../bits.h"
-#include "../board.h"
-#include "../movegen.h"
+#include "../../bits.h"
+#include "../../board.h"
+#include "../../movegen.h"
 
 const uint16_t KING_BUCKETS[64] = {15, 15, 14, 14, 14, 14, 15, 15, //
                                    15, 15, 14, 14, 14, 14, 15, 15, //

@@ -27,7 +27,7 @@
 #include "eval.h"
 #include "move.h"
 #include "movegen.h"
-#include "nn/threats.h"
+#include "nn/nn.h"
 #include "options.h"
 #include "types.h"
 #include "zobrist.h"
@@ -355,13 +355,8 @@ void MakeMoveUpdate(Move move, Board* board, Bool update) {
 
   // without an update the threats are still found, so perft runs search's board code
   uint32_t scratch[MAX_DIRTY_THREATS];
-  DirtyThreatList list = {update ? board->accumulators->dirty : scratch, 0};
+  DirtyThreatList list = BeginThreats(board, scratch, update);
   const Color stm      = piece & 1;
-
-  if (update) {
-    board->accumulators->pawns[0][WHITE] = PieceBB(board, PAWN, WHITE);
-    board->accumulators->pawns[0][BLACK] = PieceBB(board, PAWN, BLACK);
-  }
 
   board->fmr++;
   board->nullply++;
@@ -470,11 +465,9 @@ void MakeMoveUpdate(Move move, Board* board, Bool update) {
   SetThreats(board);
 
   if (update) {
-    board->accumulators->move            = move;
-    board->accumulators->captured        = captured;
-    board->accumulators->nDirty          = list.n;
-    board->accumulators->pawns[1][WHITE] = PieceBB(board, PAWN, WHITE);
-    board->accumulators->pawns[1][BLACK] = PieceBB(board, PAWN, BLACK);
+    board->accumulators->move     = move;
+    board->accumulators->captured = captured;
+    EndThreats(board, &list);
 
     board->accumulators++;
     board->accumulators->correct[WHITE] = board->accumulators->correct[BLACK] = 0;

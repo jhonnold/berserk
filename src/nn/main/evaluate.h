@@ -17,7 +17,7 @@
 #ifndef EVALUATE_H
 #define EVALUATE_H
 
-#include "../types.h"
+#include "../../types.h"
 
 #define SPARSE_CHUNK_SIZE 4
 

@@ -29,7 +29,7 @@
 #include "eval.h"
 #include "move.h"
 #include "movegen.h"
-#include "nn/evaluate.h"
+#include "nn/nn.h"
 #include "options.h"
 #include "perft.h"
 #include "pyrrhic/tbprobe.h"

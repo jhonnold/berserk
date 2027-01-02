@@ -17,9 +17,9 @@
 #ifndef FEATURES_H
 #define FEATURES_H
 
-#include "../board.h"
-#include "../types.h"
-#include "../util.h"
+#include "../../board.h"
+#include "../../types.h"
+#include "../../util.h"
 
 // Input feature layout: king buckets and the per view square/piece indexing
 

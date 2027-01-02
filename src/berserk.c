@@ -19,8 +19,7 @@
 #include "attacks.h"
 #include "bench.h"
 #include "datagen.h"
-#include "nn/evaluate.h"
-#include "nn/threats.h"
+#include "nn/nn.h"
 #include "random.h"
 #include "search.h"
 #include "see.h"
@@ -40,7 +39,7 @@ int main(int argc, char** argv) {
   InitSeeValues();
 #endif
   InitAttacks();
-  InitThreats();
+  InitNetwork();
   InitCuckoo();
 
   LoadDefaultNN();

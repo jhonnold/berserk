@@ -19,11 +19,11 @@
 
 #include <string.h>
 
-#include "../bits.h"
-#include "../board.h"
-#include "../move.h"
-#include "../types.h"
-#include "../util.h"
+#include "../../bits.h"
+#include "../../board.h"
+#include "../../move.h"
+#include "../../types.h"
+#include "../../util.h"
 #include "features.h"
 #include "simd.h"
 #include "threats.h"

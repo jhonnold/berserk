@@ -1,13 +1,15 @@
 # General
 EXE      = berserk
 SRC      = attacks.c bench.c berserk.c board.c datagen.c eval.c history.c move.c movegen.c movepick.c options.c perft.c random.c \
-		   search.c see.c tb.c thread.c transposition.c tune.c uci.c util.c zobrist.c nn/accumulator.c nn/evaluate.c nn/threats.c pyrrhic/tbprobe.c
+		   search.c see.c tb.c thread.c transposition.c tune.c uci.c util.c zobrist.c $(wildcard nn/$(NN_ARCH)/*.c) pyrrhic/tbprobe.c
 CC       = clang
 VERSION  = 20261228
 MAIN_NETWORK = berserk-a143ac0f6746.nn
 EVALFILE = $(MAIN_NETWORK)
+# Network architecture, a folder in nn/. Anything but main needs its own EVALFILE
+NN_ARCH  = main
 NETWORK_BASE = https://github.com/jhonnold/berserk-networks/releases/download/networks
-DEFS     = -DVERSION=\"$(VERSION)\" -DEVALFILE=\"$(EVALFILE)\" -DNDEBUG
+DEFS     = -DVERSION=\"$(VERSION)\" -DEVALFILE=\"$(EVALFILE)\" -DNN_ARCH_$(NN_ARCH) -DNDEBUG
 
 # SPSA=1 turns the tunables in tune.h into UCI options (set the default to 1 on a tuning branch)
 SPSA     ?= 0

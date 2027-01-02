@@ -20,16 +20,16 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "../bits.h"
-#include "../board.h"
-#include "../movegen.h"
-#include "../util.h"
+#include "../../bits.h"
+#include "../../board.h"
+#include "../../movegen.h"
+#include "../../util.h"
 #include "accumulator.h"
 #include "threats.h"
 
 #define INCBIN_PREFIX
 #define INCBIN_STYLE INCBIN_STYLE_CAMEL
-#include "../incbin.h"
+#include "../../incbin.h"
 
 INCBIN(Embed, EVALFILE);
 
