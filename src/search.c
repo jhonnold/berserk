@@ -345,6 +345,17 @@ void MainSearch(void) {
   PrintBestMove(bestMove, ponderMove, board);
 }
 
+// Whether a root move other than the leading one scores above bar in a search of half the depth
+static Bool HasRival(ThreadData* thread, SearchStack* ss, Score bar) {
+  PV pv;
+
+  ss->skip          = thread->rootMoves[thread->multiPV].move;
+  const Score score = Negamax(bar, bar + 1, thread->depth / 2, 0, thread, &pv, ss);
+  ss->skip          = NULL_MOVE;
+
+  return score > bar;
+}
+
 void Search(ThreadData* thread) {
   Board* board    = &thread->board;
   Bool mainThread = !thread->idx;
@@ -429,9 +440,9 @@ void Search(ThreadData* thread) {
             Threads.stopOnPonderHit = 0;
         } else if (score >= beta) {
           // the move that led before is better than expected at full depth: nothing to decide, so the next
-          // iteration starts around the new score
+          // iteration starts around the new score, unless another move comes within 20 of it at half the depth
           if (searchDepth == thread->depth && abs(score) < TB_WIN_BOUND &&
-              thread->rootMoves[thread->multiPV].move == lead) {
+              thread->rootMoves[thread->multiPV].move == lead && !HasRival(thread, ss, score - 20)) {
             thread->rootMoves[thread->multiPV].avgScore = score;
             break;
           }
