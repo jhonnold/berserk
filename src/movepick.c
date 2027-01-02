@@ -93,6 +93,32 @@ static Move NextSafeCheck(MovePicker* picker, Board* board) {
   return NULL_MOVE;
 }
 
+// The pieces of the side to move that hang: attacked by a lesser piece, or attacked and undefended. For the undefended
+// also the squares from which each piece type would defend one
+static BitBoard HangingPieces(Board* board, BitBoard guards[6]) {
+  const Color stm    = board->stm;
+  const BitBoard own = OccBB(board, stm);
+  const BitBoard occ = OccBB(board, BOTH);
+  BitBoard hanging   = OpponentsEasyCaptures(board);
+  BitBoard attacked  = own & board->threatened & ~(hanging | PieceBB(board, PAWN, stm) | PieceBB(board, KING, stm));
+
+  while (attacked) {
+    const Square sq = PopLSB(&attacked);
+    if (AttacksToSquare(board, sq, occ) & own)
+      continue;
+
+    SetBit(hanging, sq);
+    guards[PAWN] |= GetPawnAttacks(sq, board->xstm);
+    guards[KNIGHT] |= GetKnightAttacks(sq);
+    guards[BISHOP] |= GetBishopAttacks(sq, occ);
+    guards[ROOK] |= GetRookAttacks(sq, occ);
+    guards[KING] |= GetKingAttacks(sq);
+  }
+
+  guards[QUEEN] = guards[BISHOP] | guards[ROOK];
+  return hanging;
+}
+
 // The squares from which a pawn, knight, bishop or rook of the side to move attacks a piece worth more than itself
 static void ThreatSquares(Board* board, BitBoard from[4]) {
   const Color xstm   = board->xstm;
@@ -155,6 +181,9 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
   const BitBoard rookThreats  = minorThreats | board->threatenedBy[ROOK];
   const BitBoard threats[3]   = {pawnThreats, minorThreats, rookThreats};
 
+  BitBoard guards[6]     = {0};
+  const BitBoard hanging = MO5_RESCUE && type == ST_QUIET ? HangingPieces(board, guards) : 0;
+
   BitBoard newThreats[4] = {0};
   if (MO2_NEW_THREAT && type == ST_QUIET)
     ThreatSquares(board, newThreats);
@@ -207,6 +236,11 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
         if (GetBit(danger, to))
           current->score -= MO_THREAT_TO;
       }
+
+      // a safe move of a hanging piece, or to where it defends one
+      if (MO5_RESCUE && hanging && (GetBit(hanging, from) || GetBit(guards[pt], to)) &&
+          (pt == PAWN || !GetBit(threats[Max(0, Min(pt, QUEEN) - BISHOP)], to)) && SEE(board, move, 0))
+        current->score += 12000;
 
       if (MO3_EVAL_PAWN)
         current->score += 34 * PAH(thread, board->pawnZobrist, move) / 16;
