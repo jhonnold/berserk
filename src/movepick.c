@@ -165,6 +165,21 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
                                             (MO4_CHILD_DEEP > 0 && picker->depth >= MO4_CHILD_DEEP) ||
                                             (MO4_CHILD_CUT && picker->depth >= 4 && picker->cutOrPV));
   const Bool childWin = MO4_CHILD_WIN && !childTT && type == ST_QUIET && picker->depth >= 4;
+
+  // the squares from which each piece type gives direct check
+  const Bool safeChecks    = MO5_DEEP_CHECK && type == ST_QUIET && picker->depth >= 4;
+  BitBoard checkSquares[6] = {0};
+  if (safeChecks) {
+    const Square king  = LSB(PieceBB(board, KING, board->xstm));
+    const BitBoard occ = OccBB(board, BOTH);
+
+    checkSquares[PAWN]   = GetPawnAttacks(king, board->xstm);
+    checkSquares[KNIGHT] = GetKnightAttacks(king);
+    checkSquares[BISHOP] = GetBishopAttacks(king, occ);
+    checkSquares[ROOK]   = GetRookAttacks(king, occ);
+    checkSquares[QUEEN]  = checkSquares[BISHOP] | checkSquares[ROOK];
+  }
+
   for (ScoredMove* m = current; (childTT || childWin) && m < picker->end; m++)
     TTPrefetch(KeyAfter(board, m->move));
 
@@ -210,6 +225,10 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
 
       if (MO3_EVAL_PAWN)
         current->score += 34 * PAH(thread, board->pawnZobrist, move) / 16;
+
+      // a safe direct check
+      if (safeChecks && GetBit(checkSquares[pt], to) && (!GetBit(board->threatened, to) || SEE(board, move, 0)))
+        current->score += 12000;
 
       // moves that lose material on a square the threat terms above accept (pawns, equal and king attackers)
       if (MO2_SEE_LOSS && type == ST_QUIET && GetBit(board->threatened, to) &&
