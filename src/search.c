@@ -1147,6 +1147,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       if (killerOrCounter)
         R -= LMR_KILLER;
 
+      // quiets with good history need their depth more than the history term gives them, which is linear
+      if (OT5_LMR_GOOD_HISTORY && !isPV && !IsCap(move) && history > 4000)
+        R -= 1024;
+
       // increase reduction of late replies to a capture
       if (OT_LMR_AFTER_CAPTURE && !isPV && IsCap((ss - 1)->move))
         R += 384;
