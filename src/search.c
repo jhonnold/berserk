@@ -623,6 +623,30 @@ static Bool IsHanging(Board* board, Square sq) {
           !(AttacksToSquare(board, sq, OccBB(board, BOTH)) & OccBB(board, board->stm)));
 }
 
+// Whether the side to move attacks a knight, bishop, rook or queen with a less valuable piece, or an undefended one
+static Bool CanWinPiece(Board* board) {
+  const Color stm = board->stm, xstm = board->xstm;
+  const BitBoard occ    = OccBB(board, BOTH);
+  const BitBoard queens = PieceBB(board, QUEEN, xstm);
+  const BitBoard majors = queens | PieceBB(board, ROOK, xstm);
+  const BitBoard pieces = majors | PieceBB(board, KNIGHT, xstm) | PieceBB(board, BISHOP, xstm);
+  const BitBoard pawns  = PieceBB(board, PAWN, stm);
+
+  BitBoard attacks = ShiftPawnCapE(pawns, stm) | ShiftPawnCapW(pawns, stm);
+  if (attacks & pieces)
+    return 1;
+
+  for (PieceType pt = KNIGHT; pt <= KING; pt++) {
+    for (BitBoard bb = PieceBB(board, pt, stm); bb;)
+      attacks |= GetPieceAttacks(PopLSB(&bb), occ, pt);
+
+    if ((pt == BISHOP && (attacks & majors)) || (pt == ROOK && (attacks & queens)))
+      return 1;
+  }
+
+  return !!(attacks & pieces & ~board->threatened);
+}
+
 static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadData* thread, PV* pv, SearchStack* ss) {
   Board* board = &thread->board;
 
@@ -800,11 +824,15 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     // a heavily reduced move is at a small depth already: more margin for each ply from the third to the fifth
     const int rfpReduced = PR2_RFP_REDUCED * Min(3, Max(0, (ss - 1)->reduction - 2));
 
+    // with a piece to win RFP is as often right 200 further down, looked at only when the eval alone is not enough
+    const Bool rfpShort  = depth <= RFP_DEPTH && eval >= beta && eval - RFP_MARGIN * depth < beta;
+    const int rfpCapture = PR3_RFP_CAPTURE && rfpShort && CanWinPiece(board) ? 200 : 0;
+
     // Reverse Futility Pruning
     // i.e. the static eval is so far above beta we prune
     if (depth <= RFP_DEPTH && !ss->skip && eval < TB_WIN_BOUND && eval >= beta &&
         eval - RFP_MARGIN * depth + rfpImproving * !opponentHasEasyCapture + RFP_DECLINING * opponentDeclining +
-            rfpParent + rfpNode + rfpCorrection - rfpRaised - rfpReduced >=
+            rfpParent + rfpNode + rfpCorrection - rfpRaised - rfpReduced + rfpCapture >=
           beta &&
         (!hashMove || GetHistory(ss, thread, hashMove) > RFP_HISTORY))
       return (eval + beta) / 2;
