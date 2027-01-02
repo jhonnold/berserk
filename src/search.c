@@ -737,7 +737,7 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
   Move quiets[64], captures[32];
 
   int legalMoves = 0, playedMoves = 0, skipQuiets = 0;
-  InitNormalMovePicker(&mp, hashMove, thread, ss);
+  InitNormalMovePicker(&mp, hashMove, thread, ss, alpha, depth);
 
   while ((move = NextMove(&mp, board, skipQuiets))) {
     if (ss->skip == move)

@@ -159,6 +159,18 @@ INLINE TTEntry* TTProbe(Key hash,
   return replace;
 }
 
+// The entry of a position, or NULL. Unlike TTProbe it does not look for an entry to replace on a miss.
+INLINE TTEntry* TTPeek(Key hash) {
+  TTEntry* const bucket    = TT.buckets[TTIdx(hash)].entries;
+  const uint16_t shortHash = (uint16_t) hash;
+
+  for (int i = 0; i < BUCKET_SIZE; i++)
+    if (bucket[i].hash == shortHash && bucket[i].depth)
+      return &bucket[i];
+
+  return NULL;
+}
+
 INLINE void
 TTPut(TTEntry* tt, Key hash, Depth depth, int16_t score, uint8_t bound, Move move, Ply ply, int16_t eval, Bool pv) {
   uint16_t shortHash = (uint16_t) hash;

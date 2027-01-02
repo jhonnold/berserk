@@ -19,12 +19,15 @@
 #include <stdio.h>
 
 #include "board.h"
+#include "eval.h"
 #include "history.h"
 #include "move.h"
 #include "movegen.h"
 #include "see.h"
+#include "transposition.h"
 #include "tune.h"
 #include "types.h"
+#include "zobrist.h"
 
 INLINE Move Best(ScoredMove* current, ScoredMove* end) {
   ScoredMove* orig = current;
@@ -41,6 +44,31 @@ INLINE Move Best(ScoredMove* current, ScoredMove* end) {
   return orig->move;
 }
 
+// Ordering term from the TT entry of the position after a quiet move. One that already beats alpha goes first and one
+// that failed from about the same depth goes late. Otherwise the child's static eval says what the move did to ours:
+// 140 per point, and less for having an entry, as most moves with one were tried before and failed.
+static int ChildTTScore(MovePicker* picker, Board* board, Move move) {
+  TTEntry* const tt = TTPeek(KeyAfter(board, move));
+  if (!tt)
+    return 0;
+
+  const Score score     = TTScore(tt, picker->ss->ply + 1);
+  const Score eval      = TTEval(tt);
+  const Depth depth     = TTDepth(tt);
+  const HashBound bound = TTBound(tt);
+
+  const Score staticEval = picker->ss->staticEval;
+  int order              = 0;
+  if (score != UNKNOWN && (bound & BOUND_UPPER) && -score > picker->alpha)
+    return 100000;
+  if (score != UNKNOWN && (bound & BOUND_LOWER) && -score <= picker->alpha && depth >= picker->depth - 3)
+    order -= 40000;
+  if (eval != EVAL_UNKNOWN && staticEval != EVAL_UNKNOWN)
+    order += 140 * Max(-250, Min(250, 80 - eval - staticEval)) - 15000;
+
+  return order;
+}
+
 INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
   ScoredMove* current = picker->current;
   ThreadData* thread  = picker->thread;
@@ -50,6 +78,10 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
   const BitBoard minorThreats = pawnThreats | board->threatenedBy[KNIGHT] | board->threatenedBy[BISHOP];
   const BitBoard rookThreats  = minorThreats | board->threatenedBy[ROOK];
   const BitBoard threats[3]   = {pawnThreats, minorThreats, rookThreats};
+
+  const Bool childTT = type == ST_QUIET && picker->depth >= 6;
+  for (ScoredMove* m = current; childTT && m < picker->end; m++)
+    TTPrefetch(KeyAfter(board, m->move));
 
   while (current < picker->end) {
     const Move move          = current->move;
@@ -66,6 +98,9 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
                         (int) (*(ss - 4)->ch)[pc][to] * MO_CH4 +                        //
                         (int) (*(ss - 6)->ch)[pc][to] * MO_CH6) /
                        16;
+
+      if (childTT)
+        current->score += ChildTTScore(picker, board, move);
 
       if (pt != PAWN && pt != KING) {
         const BitBoard danger = threats[Max(0, pt - BISHOP)];
