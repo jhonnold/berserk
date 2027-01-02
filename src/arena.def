@@ -91,6 +91,9 @@ ARENA(OT3_ROOT_STABLE, 0, 0, 32)
 ARENA(OT3_ACCEPT_ANY, 0, 0, 1)
 ARENA(OT3_ACCEPT_TIGHT, 0, 0, 8)
 ARENA(OT3_ACCEPT_LOW, 0, 0, 30)
+// an iteration ends on a fail high of the leading move only within this many centipawns of equal, 0 is no limit: there the
+// other root moves are not searched
+ARENA(OT4_ACCEPT_RANGE, 0, 0, 2000)
 ARENA(MO4_EVAL_ORDER, 0, 0, 1)
 ARENA(MO4_EVAL_REPLY, 0, 0, 4)
 ARENA(MO4_LMR_REFUTED, 0, 0, 4)

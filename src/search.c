@@ -498,7 +498,8 @@ void Search(ThreadData* thread) {
           // iteration starts around the new score. With OT3_ACCEPT_ANY whichever move it is: it is searched first then
           if ((OT3_ACCEPT_ANY || ((OT2_ASP_ACCEPT || OT3_ACCEPT_TIGHT || OT3_ACCEPT_LOW) &&
                                   thread->rootMoves[thread->multiPV].move == lead)) &&
-              searchDepth == thread->depth && abs(score) < TB_WIN_BOUND) {
+              (!OT4_ACCEPT_RANGE || abs((int) Normalize(score)) < OT4_ACCEPT_RANGE) && searchDepth == thread->depth &&
+              abs(score) < TB_WIN_BOUND) {
             thread->rootMoves[thread->multiPV].avgScore = score;
             acceptLow                                   = OT3_ACCEPT_LOW;
             break;
