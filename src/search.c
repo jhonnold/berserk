@@ -1103,8 +1103,13 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     // apply extensions
     Depth newDepth = depth + extension;
 
+    // Nothing singles out the first move of an expected all node without a hash move: when the node failed low one ply
+    // shallower it raises alpha as rarely as a late move
+    const Bool firstAll = OT5_LMR_FIRST_ALL > 0 && legalMoves == 1 && !isPV && !cutnode && !hashMove && depth >= 8 &&
+                          ttBound == BOUND_UPPER && ttDepth == depth - 1;
+
     // Late move reductions
-    if (depth > 1 && legalMoves > 1 && (OT_LMR_PV_CAPTURES || !(isPV && IsCap(move)))) {
+    if (depth > 1 && (legalMoves > 1 || firstAll) && (OT_LMR_PV_CAPTURES || !(isPV && IsCap(move)))) {
       // increase reduction on non-pv
       if (!ttPv)
         R += LMR_NOT_PV + LMR_NOT_PV_NOISY * (IsCap(move) || PromoPT(move) == QUEEN);
@@ -1177,6 +1182,9 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
       // reduce the other root moves more the longer the same move has led
       if (OT3_ROOT_STABLE && isRoot)
         R += 16 * OT3_ROOT_STABLE * Min(8, thread->leadAge);
+
+      if (firstAll)
+        R = 1024 * (1 + OT5_LMR_FIRST_ALL);
 
       // prevent dropping into QS, extending, or reducing all extensions
       R = Min(newDepth, Max(ReductionPlies(R), 1));

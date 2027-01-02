@@ -91,6 +91,8 @@ ARENA(OT3_ROOT_STABLE, 0, 0, 32)
 ARENA(OT3_ACCEPT_ANY, 0, 0, 1)
 ARENA(OT3_ACCEPT_TIGHT, 0, 0, 8)
 ARENA(OT3_ACCEPT_LOW, 0, 0, 30)
+// plies taken off the first move of an expected all node that failed low one ply shallower and has no hash move
+ARENA(OT5_LMR_FIRST_ALL, 0, 0, 4)
 ARENA(MO4_EVAL_ORDER, 0, 0, 1)
 ARENA(MO4_EVAL_REPLY, 0, 0, 4)
 ARENA(MO4_LMR_REFUTED, 0, 0, 4)
