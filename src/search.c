@@ -1057,9 +1057,14 @@ static Score Quiesce(Score alpha, Score beta, Depth depth, ThreadData* thread, S
     legalMoves++;
 
     if (bestScore > -TB_WIN_BOUND) {
-      if (!inCheck && mp.phase != QS_PLAY_QUIET_CHECKS && futility <= alpha && !SEE(board, move, 1)) {
-        bestScore = Max(bestScore, futility);
-        continue;
+      if (!inCheck && mp.phase != QS_PLAY_QUIET_CHECKS) {
+        // an even trade needs less margin when its capture history is good
+        const Score futile = futility + Max(-QS_FUTILITY, GetCaptureHistory(thread, move) / 32);
+
+        if (futile <= alpha && !SEE(board, move, 1)) {
+          bestScore = Max(bestScore, futile);
+          continue;
+        }
       }
 
       if (!SEE(board, move, 0))
