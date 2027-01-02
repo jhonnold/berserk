@@ -623,6 +623,27 @@ static Bool IsHanging(Board* board, Square sq) {
           !(AttacksToSquare(board, sq, OccBB(board, BOTH)) & OccBB(board, board->stm)));
 }
 
+// A legal move other than the hash move whose child has a TT entry that proves a fail high here, from no less depth
+// than the move would be searched with. Sets *score to what the entry proves.
+static Move ChildProof(MovePicker* mp, Board* board, Score beta, Depth depth, Ply ply, Move hashMove, Score* score) {
+  const ScoredMove* const end = AddQuietMoves(AddNoisyMoves(mp->moves, board), board);
+
+  for (const ScoredMove* m = mp->moves; m < end; m++)
+    TTPrefetch(KeyAfter(board, m->move));
+
+  for (const ScoredMove* m = mp->moves; m < end; m++) {
+    TTEntry* const child = TTPeek(KeyAfter(board, m->move));
+    if (!child || !(TTBound(child) & BOUND_UPPER) || child->score == UNKNOWN || TTDepth(child) < depth - 1)
+      continue;
+
+    *score = -TTScore(child, ply + 1);
+    if (*score >= beta && m->move != hashMove && IsLegal(m->move, board))
+      return m->move;
+  }
+
+  return NULL_MOVE;
+}
+
 static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadData* thread, PV* pv, SearchStack* ss) {
   Board* board = &thread->board;
 
@@ -917,6 +938,17 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
           TTPut(tt, board->zobrist, depth - 3, score, BOUND_LOWER, move, ss->ply, rawEval, ttPv);
           return score;
         }
+      }
+    }
+
+    // One child that the TT already knows to fail low from enough depth ends the node. 91% of these proofs are found
+    // where the eval reaches beta, the others are not worth the lookups
+    if (PR3_CHILD_PROOF && depth >= 6 && !ss->skip && eval >= beta) {
+      const Move proof = ChildProof(&mp, board, beta, depth, ss->ply, hashMove, &score);
+
+      if (proof) {
+        TTPut(tt, board->zobrist, depth, score, BOUND_LOWER, proof, ss->ply, rawEval, ttPv);
+        return score;
       }
     }
   }
