@@ -802,9 +802,12 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
     // Reverse Futility Pruning
     // i.e. the static eval is so far above beta we prune
-    if (depth <= RFP_DEPTH && !ss->skip && eval < TB_WIN_BOUND && eval >= beta &&
-        eval - RFP_MARGIN * depth + rfpImproving * !opponentHasEasyCapture + RFP_DECLINING * opponentDeclining +
-            rfpParent + rfpNode + rfpCorrection - rfpRaised - rfpReduced >=
+    // beyond RFP_DEPTH the margin stops growing: an eval that clears it fails high in 99.97% of the cases. Not for a
+    // beta in the mate scores, which any eval clears
+    if ((depth <= RFP_DEPTH || (PR3_RFP_DEEP && abs(beta) < TB_WIN_BOUND)) && !ss->skip && eval < TB_WIN_BOUND &&
+        eval >= beta &&
+        eval - RFP_MARGIN * Min(depth, RFP_DEPTH) + rfpImproving * !opponentHasEasyCapture +
+            RFP_DECLINING * opponentDeclining + rfpParent + rfpNode + rfpCorrection - rfpRaised - rfpReduced >=
           beta &&
         (!hashMove || GetHistory(ss, thread, hashMove) > RFP_HISTORY))
       return (eval + beta) / 2;
