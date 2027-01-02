@@ -91,6 +91,9 @@ ARENA(OT3_ROOT_STABLE, 0, 0, 32)
 ARENA(OT3_ACCEPT_ANY, 0, 0, 1)
 ARENA(OT3_ACCEPT_TIGHT, 0, 0, 8)
 ARENA(OT3_ACCEPT_LOW, 0, 0, 30)
+// a late move whose reduced search beats alpha at a PV node goes straight to the full window search, which refuses half of
+// the moves that the zero window search in between lets pass
+ARENA(OT5_PV_DIRECT, 0, 0, 1)
 ARENA(MO4_EVAL_ORDER, 0, 0, 1)
 ARENA(MO4_EVAL_REPLY, 0, 0, 4)
 ARENA(MO4_LMR_REFUTED, 0, 0, 4)

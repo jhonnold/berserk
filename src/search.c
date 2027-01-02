@@ -1102,6 +1102,7 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
 
     // apply extensions
     Depth newDepth = depth + extension;
+    Bool searched  = 0; // with the full window already
 
     // Late move reductions
     if (depth > 1 && legalMoves > 1 && (OT_LMR_PV_CAPTURES || !(isPV && IsCap(move)))) {
@@ -1204,7 +1205,10 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
         newDepth += (score > bestScore + DEEPER_MARGIN);
         newDepth -= (score < bestScore + newDepth);
 
-        if (newDepth - 1 > lmrDepth)
+        if (OT5_PV_DIRECT && isPV && (isRoot || score < beta)) {
+          score    = -Negamax(-beta, -alpha, newDepth - 1, 0, thread, &childPv, ss + 1);
+          searched = 1;
+        } else if (newDepth - 1 > lmrDepth)
           score = -Negamax(-alpha - 1, -alpha, newDepth - 1, !cutnode, thread, &childPv, ss + 1);
 
         int bonus = score <= alpha ? -HistoryBonus(newDepth - 1) : score >= beta ? HistoryBonus(newDepth - 1) : 0;
@@ -1218,7 +1222,7 @@ static Score Negamax(Score alpha, Score beta, Depth depth, Bool cutnode, ThreadD
     if (OT_PV_FULL_DEPTH)
       newDepth = Max(newDepth, depth + extension);
 
-    if (isPV && (playedMoves == 1 || (score > alpha && (isRoot || score < beta))))
+    if (isPV && !searched && (playedMoves == 1 || (score > alpha && (isRoot || score < beta))))
       score = -Negamax(-beta, -alpha, newDepth - 1, 0, thread, &childPv, ss + 1);
 
     UndoMove(move, board);
