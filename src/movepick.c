@@ -161,9 +161,9 @@ INLINE void ScoreMoves(MovePicker* picker, Board* board, const int type) {
 
   // MO4_CHILD_DEEP is the lowest depth that looks at the children's entries
   // MO4_CHILD_CUT: only at PV and expected cut nodes, where the order decides how soon the node ends
-  const Bool childTT =
-    type == ST_QUIET && ((MO3_CHILD_TT && picker->depth >= 4) || (MO4_CHILD_DEEP > 0 && picker->depth >= MO4_CHILD_DEEP) ||
-                         (MO4_CHILD_CUT && picker->depth >= 4 && picker->cutOrPV));
+  const Bool childTT  = type == ST_QUIET && ((MO3_CHILD_TT && picker->depth >= 4) ||
+                                            (MO4_CHILD_DEEP > 0 && picker->depth >= MO4_CHILD_DEEP) ||
+                                            (MO4_CHILD_CUT && picker->depth >= 4 && picker->cutOrPV));
   const Bool childWin = MO4_CHILD_WIN && !childTT && type == ST_QUIET && picker->depth >= 4;
   for (ScoredMove* m = current; (childTT || childWin) && m < picker->end; m++)
     TTPrefetch(KeyAfter(board, m->move));
